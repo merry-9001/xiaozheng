@@ -1,0 +1,7 @@
+services:
+  xiaozheng:
+    container_name: xiaozheng
+    image: ${APP_IMAGE:-ccr.ccs.tencentyun.com/person-home/xiaozheng:latest}
+    ports:
+      - "${APP_PORT:-8081}:80"
+    restart: unless-stopped
