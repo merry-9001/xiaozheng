@@ -37,8 +37,8 @@ onMounted(() => {
   ctx = gsap.context(() => {
     const tl = gsap.timeline({
       scrollTrigger: {
-        trigger: memoriesRef.value,
-        start: 'top 82%',
+        trigger: '.memories-header',
+        start: 'top 88%',
         once: true,
       },
       defaults: { ease: 'power3.out' },
@@ -171,11 +171,15 @@ onBeforeUnmount(() => {
 }
 
 .memories-section {
+  position: relative;
   width: 100%;
-  padding: 28px 0 12px;
+  min-height: 100svh;
+  min-height: 100dvh;
+  padding: calc(40px + var(--safe-top)) 0 calc(40px + var(--safe-bottom));
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  justify-content: center;
+  gap: 20px;
 }
 
 .memories-deck-wrap {

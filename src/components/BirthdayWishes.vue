@@ -18,8 +18,8 @@ onMounted(() => {
   ctx = gsap.context(() => {
     const tl = gsap.timeline({
       scrollTrigger: {
-        trigger: wishesRef.value,
-        start: 'top 80%',
+        trigger: '.section-heading',
+        start: 'top 88%',
         once: true,
       },
       defaults: { ease: 'power3.out' },
@@ -107,13 +107,17 @@ onBeforeUnmount(() => {
 
 <style scoped lang="scss">
 .wishes-section {
+  position: relative;
   width: min(100%, 820px);
+  min-height: 100svh;
+  min-height: 100dvh;
   margin: 0 auto;
-  padding: 40px 18px calc(64px + var(--safe-bottom));
+  padding: calc(48px + var(--safe-top)) 18px calc(64px + var(--safe-bottom));
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 24px;
+  justify-content: center;
+  gap: 28px;
 }
 
 .section-heading {

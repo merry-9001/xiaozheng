@@ -294,9 +294,9 @@ onBeforeUnmount(() => {
   flex: 1;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
+  justify-content: center;
   align-items: center;
-  padding: 6px 0 calc(14px + var(--safe-bottom));
+  padding: 6px 0;
   gap: 14px;
 }
 
