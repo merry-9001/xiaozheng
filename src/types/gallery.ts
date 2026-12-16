@@ -1,4 +1,4 @@
-export type GalleryCategory = 'all' | 'cyber' | 'nature' | 'art' | 'architecture'
+export type GalleryCategory = 'all' | 'night' | 'journey' | 'glow' | 'starlight'
 
 export type ViewMode = 'deck' | 'grid'
 

@@ -331,8 +331,8 @@ onBeforeUnmount(() => {
 }
 
 .lightbox-figure {
-  width: min(92vw, 520px);
-  max-height: 100%;
+  width: min(90vw, 480px);
+  max-height: 62dvh;
   aspect-ratio: 3 / 4;
   border-radius: 22px;
   overflow: hidden;

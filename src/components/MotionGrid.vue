@@ -58,7 +58,7 @@ const filteredItems = computed(() => {
     </TransitionGroup>
 
     <div v-if="filteredItems.length === 0" class="empty-state">
-      当前分类暂无作品，点击右上角「导入图片」即可添加你的照片。
+      当前分类暂无回忆照片。
     </div>
   </section>
 </template>
@@ -101,7 +101,7 @@ const filteredItems = computed(() => {
   }
 
   &.is-active {
-    color: #fff;
+    color: #1c1306;
     border-color: transparent;
     background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
     box-shadow: 0 6px 18px color-mix(in srgb, var(--accent-primary) 34%, transparent);

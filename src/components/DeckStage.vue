@@ -17,6 +17,7 @@ const isDragging = ref(false)
 const dragOffsetX = ref(0)
 const startX = ref(0)
 const startY = ref(0)
+const dragStartTime = ref(0)
 const isHorizontalGesture = ref<boolean | null>(null)
 const pointerMoved = ref(false)
 const hasCapturedPointer = ref(false)
@@ -28,13 +29,10 @@ const glareX = ref(50)
 const glareY = ref(50)
 
 // Auto-play state
-const isAutoPlaying = ref(true)
 const autoPlayProgress = ref(0)
 const AUTO_PLAY_INTERVAL = 4800
 let rafId: number | null = null
 let lastTick = 0
-
-const activeItem = computed(() => props.items[props.activeIndex] ?? props.items[0])
 
 const dragProgress = computed(() => {
   const width = stageRef.value?.clientWidth || 360
@@ -100,6 +98,7 @@ function onPointerDown(e: PointerEvent) {
   isDragging.value = true
   startX.value = e.clientX
   startY.value = e.clientY
+  dragStartTime.value = performance.now()
   dragOffsetX.value = 0
   isHorizontalGesture.value = null
   pointerMoved.value = false
@@ -145,8 +144,10 @@ function onPointerUp(e: PointerEvent) {
     hasCapturedPointer.value = false
   }
 
-  const threshold = 48
-  if (isHorizontalGesture.value && Math.abs(dragOffsetX.value) > threshold) {
+  const elapsed = performance.now() - dragStartTime.value
+  const absX = Math.abs(dragOffsetX.value)
+  const isQuickFlick = elapsed < 240 && absX > 22
+  if (isHorizontalGesture.value && (absX > 36 || isQuickFlick)) {
     if (dragOffsetX.value < 0) {
       nextSlide()
     } else {
@@ -175,15 +176,8 @@ function onCardClick(index: number) {
   }
 }
 
-function toggleAutoPlay() {
-  isAutoPlaying.value = !isAutoPlaying.value
-  if (isAutoPlaying.value) {
-    lastTick = performance.now()
-  }
-}
-
 function tick(now: number) {
-  if (isAutoPlaying.value && !isDragging.value && props.items.length > 1) {
+  if (!isDragging.value && props.items.length > 1) {
     if (lastTick === 0) lastTick = now
     const delta = now - lastTick
     lastTick = now
@@ -291,81 +285,6 @@ onBeforeUnmount(() => {
         </svg>
       </button>
     </div>
-
-    <!-- Bottom Controls & Thumbnail Dock -->
-    <div v-if="activeItem" class="deck-dock">
-      <div class="dock-meta">
-        <div class="dock-counter">
-          <span class="counter-current">{{ String(activeIndex + 1).padStart(2, '0') }}</span>
-          <span class="counter-sep">/</span>
-          <span class="counter-total">{{ String(items.length).padStart(2, '0') }}</span>
-        </div>
-
-        <div class="dock-progress-track">
-          <div
-            class="dock-progress-fill"
-            :style="{
-              width: `${isAutoPlaying ? autoPlayProgress : 100}%`,
-              background: `linear-gradient(90deg, ${activeItem.accentColor}, ${activeItem.secondaryColor})`,
-            }"
-          />
-        </div>
-
-        <div class="dock-actions">
-          <button
-            type="button"
-            class="dock-pill"
-            :class="{ 'is-active': isAutoPlaying }"
-            @click="toggleAutoPlay"
-          >
-            <svg v-if="isAutoPlaying" viewBox="0 0 24 24" fill="currentColor">
-              <rect x="6" y="5" width="4" height="14" rx="1.2" />
-              <rect x="14" y="5" width="4" height="14" rx="1.2" />
-            </svg>
-            <svg v-else viewBox="0 0 24 24" fill="currentColor">
-              <path d="M8 5.14v14l11-7-11-7z" />
-            </svg>
-            <span>{{ isAutoPlaying ? '自动' : '暂停' }}</span>
-          </button>
-
-          <button
-            type="button"
-            class="dock-pill dock-pill--primary"
-            @click="emit('open-lightbox', activeIndex)"
-          >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <path
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"
-              />
-            </svg>
-            <span>沉浸</span>
-          </button>
-        </div>
-      </div>
-
-      <div class="thumb-strip no-scrollbar">
-        <button
-          v-for="(item, idx) in items"
-          :key="item.id"
-          type="button"
-          class="thumb-item"
-          :class="{ 'is-active': idx === activeIndex }"
-          :aria-label="`切换到 ${item.title}`"
-          @click="goTo(idx)"
-        >
-          <img :src="item.src" :alt="item.title" loading="lazy" />
-          <span
-            v-if="idx === activeIndex"
-            class="thumb-ring"
-            :style="{ borderColor: item.accentColor }"
-          />
-        </button>
-      </div>
-
-      <p class="swipe-hint">左右滑动切换 3D 视差卡片 · 点击当前卡片进入全屏灯箱</p>
-    </div>
   </section>
 </template>
 
@@ -385,8 +304,8 @@ onBeforeUnmount(() => {
   position: relative;
   width: 100%;
   flex: 1;
-  min-height: 410px;
-  max-height: 620px;
+  min-height: clamp(390px, 56svh, 520px);
+  max-height: 580px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -405,9 +324,9 @@ onBeforeUnmount(() => {
 
 .deck-perspective {
   position: relative;
-  width: min(76vw, 340px);
+  width: min(74vw, 320px);
   aspect-ratio: 3 / 4;
-  perspective: 1200px;
+  perspective: 1100px;
   transform-style: preserve-3d;
 }
 
@@ -629,148 +548,6 @@ onBeforeUnmount(() => {
   &--next {
     right: max(16px, calc(50% - 290px));
   }
-}
-
-.deck-dock {
-  width: min(92vw, 480px);
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 12px 14px;
-  border-radius: 22px;
-  background: var(--surface-glass);
-  border: 1px solid var(--border-glass);
-  backdrop-filter: blur(20px);
-  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.35);
-}
-
-.dock-meta {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.dock-counter {
-  font-variant-numeric: tabular-nums;
-  font-size: 13px;
-  font-weight: 700;
-  display: flex;
-  align-items: baseline;
-  gap: 3px;
-  flex-shrink: 0;
-
-  .counter-sep,
-  .counter-total {
-    font-size: 11px;
-    font-weight: 500;
-    color: var(--text-muted);
-  }
-}
-
-.dock-progress-track {
-  flex: 1;
-  height: 4px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.1);
-  overflow: hidden;
-}
-
-.dock-progress-fill {
-  height: 100%;
-  border-radius: inherit;
-  transition: width 0.08s linear;
-}
-
-.dock-actions {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-shrink: 0;
-}
-
-.dock-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 6px 10px;
-  border-radius: 999px;
-  font-size: 12px;
-  font-weight: 600;
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  transition:
-    transform 0.18s ease,
-    background-color 0.2s ease;
-
-  svg {
-    width: 13px;
-    height: 13px;
-  }
-
-  &:active {
-    transform: scale(0.94);
-  }
-
-  &.is-active {
-    background: rgba(255, 255, 255, 0.15);
-  }
-
-  &--primary {
-    background: linear-gradient(
-      135deg,
-      color-mix(in srgb, var(--accent-primary) 75%, #fff 10%),
-      color-mix(in srgb, var(--accent-secondary) 75%, #fff 10%)
-    );
-    border-color: transparent;
-    color: #fff;
-  }
-}
-
-.thumb-strip {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  overflow-x: auto;
-  padding: 2px;
-}
-
-.thumb-item {
-  position: relative;
-  width: 46px;
-  height: 58px;
-  border-radius: 12px;
-  overflow: hidden;
-  flex-shrink: 0;
-  opacity: 0.5;
-  transform: scale(0.94);
-  transition:
-    transform 0.26s cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 0.25s ease;
-
-  img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-  }
-
-  &.is-active {
-    opacity: 1;
-    transform: scale(1);
-  }
-}
-
-.thumb-ring {
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  border: 2px solid var(--accent-primary);
-  pointer-events: none;
-}
-
-.swipe-hint {
-  font-size: 11px;
-  text-align: center;
-  color: var(--text-muted);
 }
 
 @media (min-width: 768px) {

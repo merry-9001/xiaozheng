@@ -1,23 +1,30 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import gsap from 'gsap'
+import { ScrollTrigger } from 'gsap/ScrollTrigger'
+import StarryFireworksCanvas from '@/components/StarryFireworksCanvas.vue'
+import BirthdayHero from '@/components/BirthdayHero.vue'
 import DeckStage from '@/components/DeckStage.vue'
-import MotionGrid from '@/components/MotionGrid.vue'
+import BirthdayWishes from '@/components/BirthdayWishes.vue'
 import CinematicLightbox from '@/components/CinematicLightbox.vue'
+import MusicPlayerPill from '@/components/MusicPlayerPill.vue'
+import { BIRTHDAY_CONFIG } from '@/data/birthdayConfig'
 import { DEFAULT_GALLERY_ITEMS } from '@/data/galleryItems'
-import type { GalleryItem, ViewMode } from '@/types/gallery'
+import type { GalleryItem } from '@/types/gallery'
 
+gsap.registerPlugin(ScrollTrigger)
+
+const memoriesRef = ref<HTMLElement | null>(null)
 const items = ref<GalleryItem[]>([...DEFAULT_GALLERY_ITEMS])
-const viewMode = ref<ViewMode>('deck')
 const activeIndex = ref(0)
 const lightboxOpen = ref(false)
-const fileInputRef = ref<HTMLInputElement | null>(null)
-const createdUrls: string[] = []
+let ctx: gsap.Context | null = null
 
 const currentItem = computed(() => items.value[activeIndex.value] ?? items.value[0])
 
 const themeVars = computed(() => ({
-  '--accent-primary': currentItem.value?.accentColor ?? '#38bdf8',
-  '--accent-secondary': currentItem.value?.secondaryColor ?? '#ec4899',
+  '--accent-primary': currentItem.value?.accentColor ?? '#f5c77a',
+  '--accent-secondary': currentItem.value?.secondaryColor ?? '#f29ca3',
 }))
 
 function openLightbox(index: number) {
@@ -25,136 +32,72 @@ function openLightbox(index: number) {
   lightboxOpen.value = true
 }
 
-function handleGridSelect(item: GalleryItem) {
-  const idx = items.value.findIndex((i) => i.id === item.id)
-  if (idx !== -1) {
-    openLightbox(idx)
-  }
-}
-
-function triggerUpload() {
-  fileInputRef.value?.click()
-}
-
-function handleFilesSelected(e: Event) {
-  const input = e.target as HTMLInputElement
-  const files = input.files
-  if (!files || files.length === 0) return
-
-  const palettePairs: [string, string][] = [
-    ['#38bdf8', '#a855f7'],
-    ['#34d399', '#38bdf8'],
-    ['#fb7185', '#f59e0b'],
-    ['#c084fc', '#f472b6'],
-  ]
-
-  const added: GalleryItem[] = []
-  Array.from(files).forEach((file, idx) => {
-    if (!file.type.startsWith('image/')) return
-    const url = URL.createObjectURL(file)
-    createdUrls.push(url)
-    const pair = palettePairs[(items.value.length + idx) % palettePairs.length]
-    const cleanName = file.name.replace(/\.[^/.]+$/, '')
-    added.push({
-      id: `custom-${Date.now()}-${idx}`,
-      title: cleanName || '我的本地影像',
-      subtitle: '来自本地相册导入的高清作品，支持 3D 视差卡片流与沉浸式灯箱放映。',
-      category: 'art',
-      categoryLabel: '本地导入',
-      src: url,
-      accentColor: pair[0],
-      secondaryColor: pair[1],
-      location: 'LOCAL · GALLERY',
-      tags: ['本地相册', '即时动效'],
-      isCustom: true,
+onMounted(() => {
+  if (!memoriesRef.value) return
+  ctx = gsap.context(() => {
+    const tl = gsap.timeline({
+      scrollTrigger: {
+        trigger: memoriesRef.value,
+        start: 'top 82%',
+        once: true,
+      },
+      defaults: { ease: 'power3.out' },
     })
-  })
 
-  if (added.length > 0) {
-    items.value = [...added, ...items.value]
-    activeIndex.value = 0
-  }
-
-  input.value = ''
-}
+    tl.fromTo(
+      '.memories-title',
+      { y: 26, opacity: 0, filter: 'blur(6px)' },
+      { y: 0, opacity: 1, filter: 'blur(0px)', duration: 0.85 },
+      0,
+    ).fromTo(
+      '.memories-deck-wrap',
+      { y: 42, opacity: 0, scale: 0.92 },
+      { y: 0, opacity: 1, scale: 1, duration: 1.0, ease: 'power3.out' },
+      0.2,
+    )
+  }, memoriesRef.value)
+})
 
 onBeforeUnmount(() => {
-  createdUrls.forEach((url) => URL.revokeObjectURL(url))
+  ctx?.revert()
 })
 </script>
 
 <template>
   <div class="app-shell" :style="themeVars">
-    <!-- Dynamic Aurora Ambient Background -->
-    <div class="aurora-bg" aria-hidden="true">
-      <div class="aurora-orb aurora-orb--a" />
-      <div class="aurora-orb aurora-orb--b" />
-      <div class="aurora-grid" />
+    <!-- Starry Night & Continuous Fireworks Canvas -->
+    <StarryFireworksCanvas />
+
+    <!-- Subtle Warm-Gold & Midnight Ambient Glow -->
+    <div class="night-ambient" aria-hidden="true">
+      <div class="night-orb night-orb--gold" />
+      <div class="night-orb night-orb--rose" />
     </div>
 
-    <!-- Sticky Glass Header -->
-    <header class="app-header">
-      <div class="brand">
-        <span class="brand-logo" aria-hidden="true" />
-        <div class="brand-text">
-          <h1 class="brand-title">XIAOZHENG</h1>
-          <span class="brand-sub">MOTION GALLERY</span>
-        </div>
-      </div>
-
-      <div class="header-controls">
-        <div class="mode-switch" role="tablist" aria-label="视图切换">
-          <button
-            type="button"
-            role="tab"
-            class="mode-btn"
-            :class="{ 'is-active': viewMode === 'deck' }"
-            :aria-selected="viewMode === 'deck'"
-            @click="viewMode = 'deck'"
-          >
-            3D 轮盘
-          </button>
-          <button
-            type="button"
-            role="tab"
-            class="mode-btn"
-            :class="{ 'is-active': viewMode === 'grid' }"
-            :aria-selected="viewMode === 'grid'"
-            @click="viewMode = 'grid'"
-          >
-            流光画廊
-          </button>
-        </div>
-
-        <button type="button" class="upload-btn" aria-label="导入本地图片" @click="triggerUpload">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M12 5v14M5 12h14" />
-          </svg>
-          <span class="upload-label">导入</span>
-        </button>
-
-        <input
-          ref="fileInputRef"
-          type="file"
-          accept="image/*"
-          multiple
-          class="visually-hidden"
-          @change="handleFilesSelected"
-        />
-      </div>
-    </header>
-
-    <!-- Main Stage -->
+    <!-- Main Birthday Flow -->
     <main class="app-main">
-      <Transition name="view-fade" mode="out-in">
-        <DeckStage
-          v-if="viewMode === 'deck'"
-          v-model:active-index="activeIndex"
-          :items="items"
-          @open-lightbox="openLightbox"
-        />
-        <MotionGrid v-else :items="items" @select="handleGridSelect" />
-      </Transition>
+      <!-- 1. Romantic Starry Hero -->
+      <BirthdayHero :config="BIRTHDAY_CONFIG" />
+
+      <!-- 2. 3D Memories Album -->
+      <section id="memories" ref="memoriesRef" class="memories-section">
+        <div class="memories-header">
+          <div class="memories-heading">
+            <h2 class="memories-title">{{ BIRTHDAY_CONFIG.albumTitle }}</h2>
+          </div>
+        </div>
+
+        <div class="memories-deck-wrap">
+          <DeckStage
+            v-model:active-index="activeIndex"
+            :items="items"
+            @open-lightbox="openLightbox"
+          />
+        </div>
+      </section>
+
+      <!-- 3. Birthday Letter & Starlight Blessings -->
+      <BirthdayWishes :config="BIRTHDAY_CONFIG" />
     </main>
 
     <!-- Fullscreen Cinematic Lightbox -->
@@ -163,6 +106,12 @@ onBeforeUnmount(() => {
       :visible="lightboxOpen"
       :items="items"
       @close="lightboxOpen = false"
+    />
+
+    <!-- Floating Starlight Music Player -->
+    <MusicPlayerPill
+      :default-track-name="BIRTHDAY_CONFIG.music.defaultTrackName"
+      :custom-audio-src="BIRTHDAY_CONFIG.music.customAudioSrc"
     />
   </div>
 </template>
@@ -174,11 +123,12 @@ onBeforeUnmount(() => {
   min-height: 100dvh;
   display: flex;
   flex-direction: column;
-  overflow-x: hidden;
+  overflow-x: clip;
   isolation: isolate;
+  background: radial-gradient(ellipse at 50% 0%, #141935 0%, #090c1a 48%, #06070f 100%);
 }
 
-.aurora-bg {
+.night-ambient {
   position: fixed;
   inset: 0;
   z-index: -1;
@@ -186,200 +136,78 @@ onBeforeUnmount(() => {
   pointer-events: none;
 }
 
-.aurora-orb {
+.night-orb {
   position: absolute;
   border-radius: 50%;
-  filter: blur(88px);
-  opacity: 0.42;
+  filter: blur(110px);
+  opacity: 0.24;
   transition: background-color 0.9s ease;
 
-  &--a {
-    width: min(85vw, 520px);
-    height: min(85vw, 520px);
-    top: -12%;
-    left: -18%;
+  &--gold {
+    width: min(82vw, 540px);
+    height: min(82vw, 540px);
+    top: -16%;
+    left: -14%;
     background: var(--accent-primary);
-    animation: auroraDriftA 13s ease-in-out infinite;
+    animation: auroraDriftA 16s ease-in-out infinite;
   }
 
-  &--b {
-    width: min(80vw, 480px);
-    height: min(80vw, 480px);
-    bottom: -14%;
-    right: -18%;
+  &--rose {
+    width: min(76vw, 480px);
+    height: min(76vw, 480px);
+    bottom: -16%;
+    right: -14%;
     background: var(--accent-secondary);
-    animation: auroraDriftB 15s ease-in-out infinite;
-  }
-}
-
-.aurora-grid {
-  position: absolute;
-  inset: 0;
-  background-image:
-    linear-gradient(rgba(255, 255, 255, 0.028) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.028) 1px, transparent 1px);
-  background-size: 38px 38px;
-  mask-image: radial-gradient(circle at 50% 35%, black 10%, transparent 78%);
-}
-
-.app-header {
-  position: sticky;
-  top: 0;
-  z-index: 40;
-  width: 100%;
-  max-width: 1080px;
-  margin: 0 auto;
-  padding: calc(12px + var(--safe-top)) 14px 10px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-.brand {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  min-width: 0;
-}
-
-.brand-logo {
-  width: 30px;
-  height: 30px;
-  border-radius: 10px;
-  flex-shrink: 0;
-  background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
-  box-shadow: 0 0 18px color-mix(in srgb, var(--accent-primary) 45%, transparent);
-  position: relative;
-
-  &::after {
-    content: '';
-    position: absolute;
-    inset: 4px;
-    border-radius: 6px;
-    border: 1.5px solid rgba(255, 255, 255, 0.72);
-  }
-}
-
-.brand-text {
-  display: flex;
-  flex-direction: column;
-  line-height: 1.05;
-}
-
-.brand-title {
-  font-size: 14px;
-  font-weight: 800;
-  letter-spacing: 0.1em;
-}
-
-.brand-sub {
-  font-size: 9px;
-  letter-spacing: 0.2em;
-  color: var(--text-muted);
-}
-
-.header-controls {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.mode-switch {
-  display: inline-flex;
-  align-items: center;
-  padding: 3px;
-  border-radius: 999px;
-  background: var(--surface-glass);
-  border: 1px solid var(--border-glass);
-  backdrop-filter: blur(16px);
-}
-
-.mode-btn {
-  padding: 6px 11px;
-  border-radius: 999px;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--text-secondary);
-  transition:
-    color 0.22s ease,
-    background-color 0.25s ease;
-
-  &.is-active {
-    color: #fff;
-    background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
-    box-shadow: 0 4px 14px color-mix(in srgb, var(--accent-primary) 35%, transparent);
-  }
-}
-
-.upload-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 7px 11px;
-  border-radius: 999px;
-  font-size: 12px;
-  font-weight: 600;
-  background: var(--surface-glass);
-  border: 1px solid var(--border-glass);
-  backdrop-filter: blur(16px);
-  transition:
-    transform 0.18s ease,
-    background-color 0.2s ease;
-
-  svg {
-    width: 14px;
-    height: 14px;
-  }
-
-  &:active {
-    transform: scale(0.94);
-  }
-
-  &:hover {
-    background: rgba(255, 255, 255, 0.14);
+    animation: auroraDriftB 18s ease-in-out infinite;
   }
 }
 
 .app-main {
+  position: relative;
+  z-index: 2;
   flex: 1;
   display: flex;
   flex-direction: column;
 }
 
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
+.memories-section {
+  width: 100%;
+  padding: 28px 0 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
 }
 
-.view-fade-enter-active,
-.view-fade-leave-active {
-  transition:
-    opacity 0.28s ease,
-    transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+.memories-deck-wrap {
+  width: 100%;
+  will-change: transform, opacity;
 }
 
-.view-fade-enter-from,
-.view-fade-leave-to {
-  opacity: 0;
-  transform: translateY(10px);
+.memories-header {
+  width: min(100%, 1080px);
+  margin: 0 auto;
+  padding: 0 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
 }
 
-@media (max-width: 380px) {
-  .brand-sub {
-    display: none;
-  }
+.memories-heading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+}
 
-  .upload-label {
-    display: none;
-  }
-
-  .mode-btn {
-    padding: 6px 9px;
-    font-size: 11px;
-  }
+.memories-title {
+  font-family: var(--font-serif);
+  font-size: clamp(24px, 5.5vw, 34px);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  background: linear-gradient(180deg, #fffaf0 0%, #f5d495 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }
 </style>
