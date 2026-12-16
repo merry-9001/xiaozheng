@@ -19,6 +19,7 @@ const startX = ref(0)
 const startY = ref(0)
 const isHorizontalGesture = ref<boolean | null>(null)
 const pointerMoved = ref(false)
+const hasCapturedPointer = ref(false)
 
 // 3D tilt state for active card
 const tiltX = ref(0)
@@ -95,13 +96,14 @@ function prevSlide() {
 
 function onPointerDown(e: PointerEvent) {
   if (e.pointerType === 'mouse' && e.button !== 0) return
+  if ((e.target as HTMLElement | null)?.closest('.stage-nav')) return
   isDragging.value = true
   startX.value = e.clientX
   startY.value = e.clientY
   dragOffsetX.value = 0
   isHorizontalGesture.value = null
   pointerMoved.value = false
-  ;(e.currentTarget as HTMLElement)?.setPointerCapture?.(e.pointerId)
+  hasCapturedPointer.value = false
 }
 
 function onPointerMove(e: PointerEvent) {
@@ -127,6 +129,10 @@ function onPointerMove(e: PointerEvent) {
   }
 
   if (isHorizontalGesture.value) {
+    if (!hasCapturedPointer.value) {
+      ;(e.currentTarget as HTMLElement)?.setPointerCapture?.(e.pointerId)
+      hasCapturedPointer.value = true
+    }
     pointerMoved.value = true
     dragOffsetX.value = dx
   }
@@ -134,7 +140,10 @@ function onPointerMove(e: PointerEvent) {
 
 function onPointerUp(e: PointerEvent) {
   if (!isDragging.value) return
-  ;(e.currentTarget as HTMLElement)?.releasePointerCapture?.(e.pointerId)
+  if (hasCapturedPointer.value) {
+    ;(e.currentTarget as HTMLElement)?.releasePointerCapture?.(e.pointerId)
+    hasCapturedPointer.value = false
+  }
 
   const threshold = 48
   if (isHorizontalGesture.value && Math.abs(dragOffsetX.value) > threshold) {
@@ -263,6 +272,7 @@ onBeforeUnmount(() => {
         type="button"
         class="stage-nav stage-nav--prev"
         aria-label="上一张"
+        @pointerdown.stop
         @click.stop="prevSlide"
       >
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -273,6 +283,7 @@ onBeforeUnmount(() => {
         type="button"
         class="stage-nav stage-nav--next"
         aria-label="下一张"
+        @pointerdown.stop
         @click.stop="nextSlide"
       >
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
