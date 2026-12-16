@@ -1,11 +1,10 @@
 name: Deploy To Server
 
-# 当前仅保留手动触发，避免尚未配置 Secrets 时推送代码自动失败。
-# 配置好仓库 Secrets 和服务器 /opt/xiaozheng 后，取消下方 push 注释即可开启提交自动部署。
+# 推送到 main 分支自动部署，同时保留手动触发入口
 on:
-  # push:
-  #   branches:
-  #     - main
+  push:
+    branches:
+      - main
   workflow_dispatch:
 
 jobs:
@@ -43,6 +42,8 @@ jobs:
         with:
           context: .
           push: true
+          provenance: false
+          sbom: false
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
 

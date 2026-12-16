@@ -3,5 +3,5 @@ services:
     container_name: xiaozheng
     image: ${APP_IMAGE:-ccr.ccs.tencentyun.com/person-home/xiaozheng:latest}
     ports:
-      - "${APP_PORT:-8081}:80"
+      - "${APP_PORT:-8100}:80"
     restart: unless-stopped

@@ -33,15 +33,15 @@ pnpm format     # Prettier 格式化 src/
 
 - [Dockerfile](./Dockerfile)：`node:20-alpine` + `pnpm@9.15.9` 多阶段构建，`nginx:1.27-alpine` 运行静态站点。
 - [nginx.conf](./nginx.conf)：SPA 路由回退与静态资源强缓存。
-- [deploy/docker-compose.prod.yml](./deploy/docker-compose.prod.yml)：默认映射 `8081:80`（可通过 `APP_PORT` 覆盖，避免与 `8080` 端口冲突）。
+- [deploy/docker-compose.prod.yml](./deploy/docker-compose.prod.yml)：默认映射 `8100:80`（可通过 `APP_PORT` 覆盖，避免与 `8080` 等端口冲突）。
 - [deploy/deploy.sh](./deploy/deploy.sh)：服务器拉取最新镜像并重启容器。
 - [.github/workflows/deploy.yml](./.github/workflows/deploy.yml)：GitHub Actions 镜像构建推送至腾讯云 CCR 并 SSH 触发远端部署。
 
-### 启用流水线步骤
+### 流水线触发与配置说明
 
-当前 `.github/workflows/deploy.yml` **仅开启了 `workflow_dispatch` 手动触发**（`push` 触发已注释），因此在首次推送代码时不会自动运行。
+当前 `.github/workflows/deploy.yml` 已开启推送 `main` 分支自动触发，同时保留 `workflow_dispatch` 手动触发入口。
 
-准备好启用部署时：
+部署所需配置：
 
 1. 在 GitHub 仓库 `Settings -> Secrets and variables -> Actions` 配置 Secrets：
    - `TENCENT_CCR_NAMESPACE`
@@ -51,5 +51,4 @@ pnpm format     # Prettier 格式化 src/
    - `SERVER_USERNAME`
    - `SERVER_SSH_KEY`
    - `SERVER_PORT`
-2. 在服务器 `/opt/xiaozheng` 放置 `deploy/docker-compose.prod.yml` 与 `deploy/deploy.sh`。
-3. 先在 GitHub Actions 页面点击 **Run workflow** 手动验证；验证通过后，取消 `.github/workflows/deploy.yml` 中 `push` 段落的注释即可实现推送 `main` 分支自动部署。
+2. 在服务器 `/opt/xiaozheng` 放置 `deploy/docker-compose.prod.yml` 与 `deploy/deploy.sh`（宿主机端口默认 `8100`）。
