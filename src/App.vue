@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import StarryFireworksCanvas from '@/components/StarryFireworksCanvas.vue'
+import BirthdayIntroCover from '@/components/BirthdayIntroCover.vue'
 import BirthdayHero from '@/components/BirthdayHero.vue'
 import DeckStage from '@/components/DeckStage.vue'
 import BirthdayWishes from '@/components/BirthdayWishes.vue'
@@ -15,6 +16,9 @@ import type { GalleryItem } from '@/types/gallery'
 gsap.registerPlugin(ScrollTrigger)
 
 const memoriesRef = ref<HTMLElement | null>(null)
+const fireworksRef = ref<InstanceType<typeof StarryFireworksCanvas> | null>(null)
+const musicPlayerRef = ref<InstanceType<typeof MusicPlayerPill> | null>(null)
+const hasEntered = ref(false)
 const items = ref<GalleryItem[]>([...DEFAULT_GALLERY_ITEMS])
 const activeIndex = ref(0)
 const lightboxOpen = ref(false)
@@ -27,10 +31,26 @@ const themeVars = computed(() => ({
   '--accent-secondary': currentItem.value?.secondaryColor ?? '#f29ca3',
 }))
 
+function handleEnter() {
+  if (hasEntered.value) return
+  // Must trigger synchronously inside user click to unlock audio on iOS Safari / Chrome
+  void musicPlayerRef.value?.startPlayback()
+  hasEntered.value = true
+  fireworksRef.value?.launchCelebration(5)
+}
+
 function openLightbox(index: number) {
   activeIndex.value = index
   lightboxOpen.value = true
 }
+
+watch(
+  hasEntered,
+  (entered) => {
+    document.documentElement.style.overflowY = entered ? '' : 'hidden'
+  },
+  { immediate: true },
+)
 
 onMounted(() => {
   if (!memoriesRef.value) return
@@ -49,16 +69,36 @@ onMounted(() => {
       { y: 26, opacity: 0, filter: 'blur(6px)' },
       { y: 0, opacity: 1, filter: 'blur(0px)', duration: 0.85 },
       0,
-    ).fromTo(
-      '.memories-deck-wrap',
-      { y: 42, opacity: 0, scale: 0.92 },
-      { y: 0, opacity: 1, scale: 1, duration: 1.0, ease: 'power3.out' },
-      0.2,
     )
+      .fromTo(
+        '.memories-deck-wrap',
+        { y: 42, opacity: 0, scale: 0.92 },
+        { y: 0, opacity: 1, scale: 1, duration: 1.0, ease: 'power3.out' },
+        0.2,
+      )
+      .fromTo(
+        '.memories-scroll-cue',
+        { y: 14, opacity: 0 },
+        { y: 0, opacity: 0.82, duration: 0.8 },
+        0.65,
+      )
+
+    gsap.to('.memories-scroll-cue', {
+      opacity: 0,
+      y: -12,
+      ease: 'none',
+      scrollTrigger: {
+        trigger: memoriesRef.value,
+        start: 'top top',
+        end: '28% top',
+        scrub: true,
+      },
+    })
   }, memoriesRef.value)
 })
 
 onBeforeUnmount(() => {
+  document.documentElement.style.overflowY = ''
   ctx?.revert()
 })
 </script>
@@ -66,7 +106,7 @@ onBeforeUnmount(() => {
 <template>
   <div class="app-shell" :style="themeVars">
     <!-- Starry Night & Continuous Fireworks Canvas -->
-    <StarryFireworksCanvas />
+    <StarryFireworksCanvas ref="fireworksRef" />
 
     <!-- Subtle Warm-Gold & Midnight Ambient Glow -->
     <div class="night-ambient" aria-hidden="true">
@@ -74,10 +114,13 @@ onBeforeUnmount(() => {
       <div class="night-orb night-orb--rose" />
     </div>
 
+    <!-- Opening Invitation Cover (unlocks audio cleanly on first tap) -->
+    <BirthdayIntroCover :config="BIRTHDAY_CONFIG" :visible="!hasEntered" @enter="handleEnter" />
+
     <!-- Main Birthday Flow -->
     <main class="app-main">
       <!-- 1. Romantic Starry Hero -->
-      <BirthdayHero :config="BIRTHDAY_CONFIG" />
+      <BirthdayHero :config="BIRTHDAY_CONFIG" :ready="hasEntered" />
 
       <!-- 2. 3D Memories Album -->
       <section id="memories" ref="memoriesRef" class="memories-section">
@@ -93,6 +136,11 @@ onBeforeUnmount(() => {
             :items="items"
             @open-lightbox="openLightbox"
           />
+        </div>
+
+        <div class="memories-scroll-cue" aria-hidden="true">
+          <span class="memories-scroll-cue__line" />
+          <span class="memories-scroll-cue__text">向下滑动</span>
         </div>
       </section>
 
@@ -110,6 +158,7 @@ onBeforeUnmount(() => {
 
     <!-- Floating Starlight Music Player -->
     <MusicPlayerPill
+      ref="musicPlayerRef"
       :default-track-name="BIRTHDAY_CONFIG.music.defaultTrackName"
       :custom-audio-src="BIRTHDAY_CONFIG.music.customAudioSrc"
     />
@@ -175,11 +224,36 @@ onBeforeUnmount(() => {
   width: 100%;
   min-height: 100svh;
   min-height: 100dvh;
-  padding: calc(40px + var(--safe-top)) 0 calc(40px + var(--safe-bottom));
+  padding: calc(40px + var(--safe-top)) 0 calc(84px + var(--safe-bottom));
   display: flex;
   flex-direction: column;
   justify-content: center;
   gap: 20px;
+}
+
+.memories-scroll-cue {
+  position: absolute;
+  bottom: calc(22px + var(--safe-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-muted);
+  pointer-events: none;
+}
+
+.memories-scroll-cue__line {
+  width: 1px;
+  height: 28px;
+  background: linear-gradient(180deg, transparent, var(--gold-primary));
+  animation: floatSlow 2.4s ease-in-out infinite;
+}
+
+.memories-scroll-cue__text {
+  font-size: 11px;
+  letter-spacing: 0.24em;
 }
 
 .memories-deck-wrap {

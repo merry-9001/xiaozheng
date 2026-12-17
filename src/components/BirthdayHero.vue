@@ -1,23 +1,31 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import type { BirthdayConfig } from '@/data/birthdayConfig'
 
 gsap.registerPlugin(ScrollTrigger)
 
-const props = defineProps<{
-  config: BirthdayConfig
-}>()
+const props = withDefaults(
+  defineProps<{
+    config: BirthdayConfig
+    ready?: boolean
+  }>(),
+  {
+    ready: true,
+  },
+)
 
 const heroRef = ref<HTMLElement | null>(null)
 let ctx: gsap.Context | null = null
+let hasAnimated = false
 
 const prefixChars = computed(() => Array.from(props.config.heroTitlePrefix))
 const mainChars = computed(() => Array.from(props.config.heroTitleMain))
 
-onMounted(() => {
-  if (!heroRef.value) return
+function runEntrance() {
+  if (hasAnimated || !heroRef.value) return
+  hasAnimated = true
   ctx = gsap.context(() => {
     const tl = gsap.timeline({ defaults: { ease: 'power3.out' } })
 
@@ -112,7 +120,22 @@ onMounted(() => {
       },
     })
   }, heroRef.value)
+}
+
+onMounted(() => {
+  if (props.ready) {
+    runEntrance()
+  }
 })
+
+watch(
+  () => props.ready,
+  (isReady) => {
+    if (isReady) {
+      runEntrance()
+    }
+  },
+)
 
 onBeforeUnmount(() => {
   ctx?.revert()

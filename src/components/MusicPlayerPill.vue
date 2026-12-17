@@ -24,18 +24,23 @@ function initCustomAudio(src: string) {
   audioEl.volume = 0.55
 }
 
-async function startPlayback() {
+async function startPlayback(): Promise<boolean> {
   try {
     if (audioEl) {
       musicBox.stop()
       await audioEl.play()
       isPlaying.value = true
+      removeGestureListeners()
+      return true
     } else {
       const ok = await musicBox.start()
       isPlaying.value = ok
+      if (ok) removeGestureListeners()
+      return ok
     }
   } catch {
     isPlaying.value = false
+    return false
   }
 }
 
@@ -57,21 +62,20 @@ async function togglePlay() {
 }
 
 function removeGestureListeners() {
-  window.removeEventListener('pointerdown', handleFirstInteraction)
-  window.removeEventListener('touchstart', handleFirstInteraction)
+  window.removeEventListener('click', handleFirstInteraction)
+  window.removeEventListener('touchend', handleFirstInteraction)
 }
 
 function handleFirstInteraction(e: Event) {
   if (userToggledManually || isPlaying.value) return
   const target = e.target as HTMLElement | null
   if (target?.closest('.music-dock')) return
-  startPlayback()
-  removeGestureListeners()
+  void startPlayback()
 }
 
 function handleWeixinReady() {
   if (!userToggledManually && !isPlaying.value) {
-    startPlayback()
+    void startPlayback()
   }
 }
 
@@ -79,8 +83,8 @@ onMounted(() => {
   if (props.customAudioSrc) {
     initCustomAudio(props.customAudioSrc)
   }
-  window.addEventListener('pointerdown', handleFirstInteraction, { passive: true })
-  window.addEventListener('touchstart', handleFirstInteraction, { passive: true })
+  window.addEventListener('click', handleFirstInteraction, { passive: true })
+  window.addEventListener('touchend', handleFirstInteraction, { passive: true })
   document.addEventListener('WeixinJSBridgeReady', handleWeixinReady)
 })
 
@@ -89,6 +93,10 @@ onBeforeUnmount(() => {
   document.removeEventListener('WeixinJSBridgeReady', handleWeixinReady)
   stopPlayback()
   musicBox.dispose()
+})
+
+defineExpose({
+  startPlayback,
 })
 </script>
 

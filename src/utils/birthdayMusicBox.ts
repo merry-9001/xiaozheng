@@ -168,6 +168,8 @@ export class BirthdayMusicBox {
       await ctx.resume()
     }
 
+    if (ctx.state !== 'running') return false
+
     if (this.isPlaying) return true
     this.isPlaying = true
 
