@@ -11,7 +11,6 @@ const passcode = ref('')
 const showPassword = ref(false)
 const errorMessage = ref('')
 const shaking = ref(false)
-const isVerifying = ref(false)
 const inputRef = ref<HTMLInputElement | null>(null)
 
 function triggerShake(message: string) {
@@ -22,39 +21,25 @@ function triggerShake(message: string) {
   })
 }
 
-async function handleSubmit() {
-  if (isVerifying.value) return
-
+function handleSubmit() {
   if (!passcode.value.trim()) {
     triggerShake('请输入访问口令')
     inputRef.value?.focus()
     return
   }
 
-  isVerifying.value = true
-  try {
-    const result = await unlockVaultWithPasscode(passcode.value)
-    if (result.status === 'ok') {
-      errorMessage.value = ''
-      passcode.value = ''
-      inputRef.value?.blur()
-      emit('unlocked', result.vault)
-      return
-    }
-
-    if (result.status === 'network_error') {
-      triggerShake('资源加载失败，请检查网络后重试')
-      return
-    }
-
+  const unlocked = unlockVaultWithPasscode(passcode.value)
+  if (unlocked) {
+    errorMessage.value = ''
     passcode.value = ''
-    triggerShake('口令不对，请重新输入')
-    void nextTick(() => {
-      inputRef.value?.focus()
-    })
-  } finally {
-    isVerifying.value = false
+    inputRef.value?.blur()
+    emit('unlocked', unlocked)
+    return
   }
+
+  passcode.value = ''
+  triggerShake('口令不对，请重新输入')
+  inputRef.value?.focus()
 }
 
 function handleInput() {
@@ -114,7 +99,6 @@ onMounted(() => {
           ref="inputRef"
           v-model="passcode"
           :type="showPassword ? 'text' : 'password'"
-          :disabled="isVerifying"
           class="access-input"
           :class="{ 'access-input--error': Boolean(errorMessage) }"
           placeholder="请输入访问密码"
@@ -125,7 +109,6 @@ onMounted(() => {
         <button
           type="button"
           class="access-toggle"
-          :disabled="isVerifying"
           :aria-label="showPassword ? '隐藏密码' : '显示密码'"
           @click="showPassword = !showPassword"
         >
@@ -166,9 +149,9 @@ onMounted(() => {
         {{ errorMessage }}
       </p>
 
-      <button type="submit" class="access-btn" :disabled="isVerifying">
+      <button type="submit" class="access-btn">
         <span class="access-btn__shimmer" aria-hidden="true" />
-        <span>{{ isVerifying ? '正在解锁...' : '验证并进入' }}</span>
+        <span>验证并进入</span>
       </button>
     </form>
   </div>
@@ -332,8 +315,7 @@ onMounted(() => {
   outline: none;
   transition:
     border-color 0.22s ease,
-    box-shadow 0.22s ease,
-    opacity 0.2s ease;
+    box-shadow 0.22s ease;
 
   &::placeholder {
     color: var(--text-muted);
@@ -343,10 +325,6 @@ onMounted(() => {
   &:focus {
     border-color: rgba(245, 199, 122, 0.72);
     box-shadow: 0 0 0 3px rgba(245, 199, 122, 0.16);
-  }
-
-  &:disabled {
-    opacity: 0.72;
   }
 
   &--error {
@@ -374,7 +352,7 @@ onMounted(() => {
     height: 18px;
   }
 
-  &:hover:not(:disabled) {
+  &:hover {
     color: var(--gold-light);
   }
 }
@@ -403,16 +381,10 @@ onMounted(() => {
     inset 0 1px 0 rgba(255, 255, 255, 0.48);
   transition:
     transform 0.2s ease,
-    box-shadow 0.2s ease,
-    opacity 0.2s ease;
+    box-shadow 0.2s ease;
 
-  &:active:not(:disabled) {
+  &:active {
     transform: scale(0.98);
-  }
-
-  &:disabled {
-    opacity: 0.76;
-    cursor: wait;
   }
 }
 

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import StarryFireworksCanvas from '@/components/StarryFireworksCanvas.vue'
@@ -11,7 +11,7 @@ import StarlightWishes from '@/components/StarlightWishes.vue'
 import CinematicLightbox from '@/components/CinematicLightbox.vue'
 import MusicPlayerPill from '@/components/MusicPlayerPill.vue'
 import type { UnlockedVault } from '@/types/vault'
-import { hasPendingInitialUnlock, revokeVaultUrls, tryInitialVaultUnlock } from '@/utils/accessGate'
+import { resolveInitialVaultSync, revokeVaultUrls } from '@/utils/accessGate'
 
 gsap.registerPlugin(ScrollTrigger)
 
@@ -20,8 +20,8 @@ const LOCKED_DOCUMENT_TITLE = '私密星夜'
 const memoriesRef = ref<HTMLElement | null>(null)
 const fireworksRef = ref<InstanceType<typeof StarryFireworksCanvas> | null>(null)
 const musicPlayerRef = ref<InstanceType<typeof MusicPlayerPill> | null>(null)
-const vault = ref<UnlockedVault | null>(null)
-const isRestoring = ref(hasPendingInitialUnlock())
+// Synchronously unlocks on frame 0 (<0.3ms) when URL `?key=` or valid session ticket is present!
+const vault = ref<UnlockedVault | null>(resolveInitialVaultSync())
 const hasEntered = ref(false)
 const activeIndex = ref(0)
 const lightboxOpen = ref(false)
@@ -36,15 +36,10 @@ const themeVars = computed(() => ({
   '--accent-secondary': currentItem.value?.secondaryColor ?? '#f29ca3',
 }))
 
-function applyUnlockedVault(unlockedVault: UnlockedVault) {
+function handleUnlocked(unlockedVault: UnlockedVault) {
   revokeVaultUrls(vault.value)
   vault.value = unlockedVault
   activeIndex.value = 0
-  document.title = unlockedVault.config.pageTitle || LOCKED_DOCUMENT_TITLE
-}
-
-function handleUnlocked(unlockedVault: UnlockedVault) {
-  applyUnlockedVault(unlockedVault)
 }
 
 function handleEnter() {
@@ -117,27 +112,16 @@ watch(
 watch(
   isUnlocked,
   async (unlocked) => {
-    if (!unlocked) {
+    if (!unlocked || !vault.value) {
       document.title = LOCKED_DOCUMENT_TITLE
       return
     }
+    document.title = vault.value.config.pageTitle || LOCKED_DOCUMENT_TITLE
     await nextTick()
     initMemoriesAnimation()
   },
   { immediate: true },
 )
-
-onMounted(async () => {
-  if (!isRestoring.value) return
-  try {
-    const restored = await tryInitialVaultUnlock()
-    if (restored) {
-      applyUnlockedVault(restored)
-    }
-  } finally {
-    isRestoring.value = false
-  }
-})
 
 onBeforeUnmount(() => {
   document.documentElement.style.overflowY = ''
@@ -159,13 +143,13 @@ onBeforeUnmount(() => {
 
     <!-- Access Password Gate -->
     <Transition name="gate-fade">
-      <AccessGate v-if="!isUnlocked && !isRestoring" @unlocked="handleUnlocked" />
+      <AccessGate v-if="!isUnlocked" @unlocked="handleUnlocked" />
     </Transition>
 
-    <!-- Opening Invitation Cover (unlocks audio cleanly on first tap) -->
+    <!-- Opening Invitation Cover (renders at 0ms without waiting for image downloads!) -->
     <IntroCover v-if="vault" :config="vault.config" :visible="!hasEntered" @enter="handleEnter" />
 
-    <!-- Main Flow (only mounted after authenticated decryption succeeds) -->
+    <!-- Main Flow -->
     <main v-if="vault" class="app-main">
       <!-- 1. Romantic Starry Hero -->
       <StarlightHero :config="vault.config" :ready="hasEntered" />

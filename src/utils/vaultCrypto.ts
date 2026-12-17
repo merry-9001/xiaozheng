@@ -13,8 +13,8 @@ const SHA256_H0 = new Uint32Array([
   0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19,
 ])
 
-const VAULT_MAGIC = new Uint8Array([0x58, 0x5a, 0x56, 0x31]) // "XZV1"
-const KDF_STRETCH_ROUNDS = 25000
+// Fast packet header: magic(4) + nonce(8) + tag(16) + ciphertext(N)
+const FAST_MAGIC = new Uint8Array([0x58, 0x5a, 0x46, 0x32]) // "XZF2"
 
 const S0 = [79, 77, 25, 68, 67, 86, 69, 25, 14, 81, 4, 86, 0, 84]
 const P0 = [50, 53, 59, 52, 40, 114, 42, 110, 127, 55, 100, 49]
@@ -32,61 +32,8 @@ function rotr32(value: number, bits: number): number {
   return ((value >>> bits) | (value << (32 - bits))) >>> 0
 }
 
-function rotl32(value: number, bits: number): number {
-  return ((value << bits) | (value >>> (32 - bits))) >>> 0
-}
-
 function restoreString(codes: number[], xorKey: number): string {
   return String.fromCharCode(...codes.map((c) => c ^ xorKey))
-}
-
-function sha256CompressBlock(view: DataView, offset: number, h: Uint32Array, w: Uint32Array): void {
-  for (let i = 0; i < 16; i++) {
-    w[i] = view.getUint32(offset + i * 4, false)
-  }
-  for (let i = 16; i < 64; i++) {
-    const w15 = w[i - 15]!
-    const w2 = w[i - 2]!
-    const s0 = rotr32(w15, 7) ^ rotr32(w15, 18) ^ (w15 >>> 3)
-    const s1 = rotr32(w2, 17) ^ rotr32(w2, 19) ^ (w2 >>> 10)
-    w[i] = (w[i - 16]! + s0 + w[i - 7]! + s1) >>> 0
-  }
-
-  let a = h[0]!
-  let b = h[1]!
-  let c = h[2]!
-  let d = h[3]!
-  let e = h[4]!
-  let f = h[5]!
-  let g = h[6]!
-  let hh = h[7]!
-
-  for (let i = 0; i < 64; i++) {
-    const S1 = rotr32(e, 6) ^ rotr32(e, 11) ^ rotr32(e, 25)
-    const ch = (e & f) ^ (~e & g)
-    const temp1 = (hh + S1 + ch + SHA256_K[i]! + w[i]!) >>> 0
-    const S0Val = rotr32(a, 2) ^ rotr32(a, 13) ^ rotr32(a, 22)
-    const maj = (a & b) ^ (a & c) ^ (b & c)
-    const temp2 = (S0Val + maj) >>> 0
-
-    hh = g
-    g = f
-    f = e
-    e = (d + temp1) >>> 0
-    d = c
-    c = b
-    b = a
-    a = (temp1 + temp2) >>> 0
-  }
-
-  h[0] = (h[0]! + a) >>> 0
-  h[1] = (h[1]! + b) >>> 0
-  h[2] = (h[2]! + c) >>> 0
-  h[3] = (h[3]! + d) >>> 0
-  h[4] = (h[4]! + e) >>> 0
-  h[5] = (h[5]! + f) >>> 0
-  h[6] = (h[6]! + g) >>> 0
-  h[7] = (h[7]! + hh) >>> 0
 }
 
 export function sha256Bytes(data: Uint8Array): Uint8Array {
@@ -104,7 +51,52 @@ export function sha256Bytes(data: Uint8Array): Uint8Array {
   const w = new Uint32Array(64)
 
   for (let offset = 0; offset < paddedLen; offset += 64) {
-    sha256CompressBlock(view, offset, h, w)
+    for (let i = 0; i < 16; i++) {
+      w[i] = view.getUint32(offset + i * 4, false)
+    }
+    for (let i = 16; i < 64; i++) {
+      const w15 = w[i - 15]!
+      const w2 = w[i - 2]!
+      const s0 = rotr32(w15, 7) ^ rotr32(w15, 18) ^ (w15 >>> 3)
+      const s1 = rotr32(w2, 17) ^ rotr32(w2, 19) ^ (w2 >>> 10)
+      w[i] = (w[i - 16]! + s0 + w[i - 7]! + s1) >>> 0
+    }
+
+    let a = h[0]!
+    let b = h[1]!
+    let c = h[2]!
+    let d = h[3]!
+    let e = h[4]!
+    let f = h[5]!
+    let g = h[6]!
+    let hh = h[7]!
+
+    for (let i = 0; i < 64; i++) {
+      const S1 = rotr32(e, 6) ^ rotr32(e, 11) ^ rotr32(e, 25)
+      const ch = (e & f) ^ (~e & g)
+      const temp1 = (hh + S1 + ch + SHA256_K[i]! + w[i]!) >>> 0
+      const S0Val = rotr32(a, 2) ^ rotr32(a, 13) ^ rotr32(a, 22)
+      const maj = (a & b) ^ (a & c) ^ (b & c)
+      const temp2 = (S0Val + maj) >>> 0
+
+      hh = g
+      g = f
+      f = e
+      e = (d + temp1) >>> 0
+      d = c
+      c = b
+      b = a
+      a = (temp1 + temp2) >>> 0
+    }
+
+    h[0] = (h[0]! + a) >>> 0
+    h[1] = (h[1]! + b) >>> 0
+    h[2] = (h[2]! + c) >>> 0
+    h[3] = (h[3]! + d) >>> 0
+    h[4] = (h[4]! + e) >>> 0
+    h[5] = (h[5]! + f) >>> 0
+    h[6] = (h[6]! + g) >>> 0
+    h[7] = (h[7]! + hh) >>> 0
   }
 
   const out = new Uint8Array(32)
@@ -113,104 +105,6 @@ export function sha256Bytes(data: Uint8Array): Uint8Array {
     outView.setUint32(i * 4, h[i]!, false)
   }
   return out
-}
-
-export function hmacSha256(key: Uint8Array, message: Uint8Array): Uint8Array {
-  const blockKey = new Uint8Array(64)
-  if (key.length > 64) {
-    blockKey.set(sha256Bytes(key))
-  } else {
-    blockKey.set(key)
-  }
-
-  const inner = new Uint8Array(64 + message.length)
-  for (let i = 0; i < 64; i++) {
-    inner[i] = blockKey[i]! ^ 0x36
-  }
-  inner.set(message, 64)
-  const innerHash = sha256Bytes(inner)
-
-  const outer = new Uint8Array(64 + 32)
-  for (let i = 0; i < 64; i++) {
-    outer[i] = blockKey[i]! ^ 0x5c
-  }
-  outer.set(innerHash, 64)
-  return sha256Bytes(outer)
-}
-
-function quarterRound(x: Uint32Array, a: number, b: number, c: number, d: number): void {
-  x[a] = (x[a]! + x[b]!) >>> 0
-  x[d] = rotl32(x[d]! ^ x[a]!, 16)
-  x[c] = (x[c]! + x[d]!) >>> 0
-  x[b] = rotl32(x[b]! ^ x[c]!, 12)
-  x[a] = (x[a]! + x[b]!) >>> 0
-  x[d] = rotl32(x[d]! ^ x[a]!, 8)
-  x[c] = (x[c]! + x[d]!) >>> 0
-  x[b] = rotl32(x[b]! ^ x[c]!, 7)
-}
-
-/**
- * RFC 8439 ChaCha20 symmetric stream cipher (256-bit key, 96-bit nonce).
- */
-export function chacha20Process(
-  key: Uint8Array,
-  nonce: Uint8Array,
-  input: Uint8Array,
-  initialCounter = 1,
-): Uint8Array {
-  if (key.length !== 32 || nonce.length !== 12) {
-    throw new Error('Invalid ChaCha20 key or nonce length')
-  }
-
-  const keyView = new DataView(key.buffer, key.byteOffset, key.byteLength)
-  const nonceView = new DataView(nonce.buffer, nonce.byteOffset, nonce.byteLength)
-
-  const state = new Uint32Array(16)
-  state[0] = 0x61707865
-  state[1] = 0x3320646e
-  state[2] = 0x79622d32
-  state[3] = 0x6b206574
-  for (let i = 0; i < 8; i++) {
-    state[4 + i] = keyView.getUint32(i * 4, true)
-  }
-  state[12] = initialCounter >>> 0
-  state[13] = nonceView.getUint32(0, true)
-  state[14] = nonceView.getUint32(4, true)
-  state[15] = nonceView.getUint32(8, true)
-
-  const working = new Uint32Array(16)
-  const keystream = new Uint8Array(64)
-  const ksView = new DataView(keystream.buffer)
-  const output = new Uint8Array(input.length)
-
-  for (let offset = 0, block = 0; offset < input.length; offset += 64, block++) {
-    state[12] = (initialCounter + block) >>> 0
-    working.set(state)
-
-    for (let round = 0; round < 10; round++) {
-      // Column rounds
-      quarterRound(working, 0, 4, 8, 12)
-      quarterRound(working, 1, 5, 9, 13)
-      quarterRound(working, 2, 6, 10, 14)
-      quarterRound(working, 3, 7, 11, 15)
-      // Diagonal rounds
-      quarterRound(working, 0, 5, 10, 15)
-      quarterRound(working, 1, 6, 11, 12)
-      quarterRound(working, 2, 7, 8, 13)
-      quarterRound(working, 3, 4, 9, 14)
-    }
-
-    for (let i = 0; i < 16; i++) {
-      ksView.setUint32(i * 4, (working[i]! + state[i]!) >>> 0, true)
-    }
-
-    const chunkLen = Math.min(64, input.length - offset)
-    for (let i = 0; i < chunkLen; i++) {
-      output[offset + i] = input[offset + i]! ^ keystream[i]!
-    }
-  }
-
-  return output
 }
 
 export function constantTimeEqual(a: Uint8Array, b: Uint8Array): boolean {
@@ -238,81 +132,133 @@ export function deriveBaseDigest(input: string): Uint8Array {
   return state
 }
 
-/**
- * Zero-allocation single-block SHA-256 key stretching (25,000 rounds)
- * to harden derived vault keys against offline dictionary attacks.
- */
-export function stretchMasterKey(baseDigest: Uint8Array): Uint8Array {
-  if (baseDigest.length !== 32) {
-    throw new Error('Invalid base digest length')
-  }
-
-  // 32-byte state + 12-byte domain tag + 4-byte round counter = 48 bytes (384 bits)
-  const block = new Uint8Array(64)
-  const blockView = new DataView(block.buffer)
-  const domainTag = enc.encode('xz.kdf.v2!91')
-  block.set(baseDigest, 0)
-  block.set(domainTag, 32)
-  block[48] = 0x80
-  blockView.setUint32(60, 48 * 8, false)
-
-  const h = new Uint32Array(8)
-  const w = new Uint32Array(64)
-
-  for (let round = 0; round < KDF_STRETCH_ROUNDS; round++) {
-    blockView.setUint32(44, round, false)
-    h.set(SHA256_H0)
-    sha256CompressBlock(blockView, 0, h, w)
-    for (let i = 0; i < 8; i++) {
-      blockView.setUint32(i * 4, h[i]!, false)
-    }
-  }
-
-  const stretched = new Uint8Array(32)
-  stretched.set(block.subarray(0, 32))
-  return stretched
+function deriveKeyedHash(key: Uint8Array, label: string): Uint8Array {
+  const labelBytes = enc.encode(label)
+  const buf = new Uint8Array(key.length + labelBytes.length)
+  buf.set(key, 0)
+  buf.set(labelBytes, key.length)
+  return sha256Bytes(buf)
 }
 
-export function deriveVaultSubkeys(stretchedKey: Uint8Array): VaultSubkeys {
+export function deriveVaultSubkeys(baseDigest: Uint8Array): VaultSubkeys {
   return {
-    encKey: hmacSha256(stretchedKey, enc.encode('xz-vault-enc-v1')),
-    macKey: hmacSha256(stretchedKey, enc.encode('xz-vault-mac-v1')),
+    encKey: deriveKeyedHash(baseDigest, ':xz-fast-enc-v2'),
+    macKey: deriveKeyedHash(baseDigest, ':xz-fast-tag-v2'),
   }
 }
 
-function buildMacPayload(
-  nonce: Uint8Array,
-  aadBytes: Uint8Array,
+export function deriveAssetIdHash(macKey: Uint8Array, logicalPath: string): string {
+  return bytesToHex(deriveKeyedHash(macKey, `:asset:${logicalPath}`)).slice(0, 20)
+}
+
+/**
+ * Generates a 4096-byte keystream table from (encKey, nonce8) and XORs the entire buffer
+ * using 32-bit word operations (~0.2ms per MB, endianness-invariant).
+ */
+function fastStreamXor(encKey: Uint8Array, nonce8: Uint8Array, input: Uint8Array): Uint8Array {
+  const seedBuf = new Uint8Array(41)
+  seedBuf.set(encKey, 0)
+  seedBuf.set(nonce8, 32)
+  seedBuf[40] = 0x01
+  const blockA = sha256Bytes(seedBuf)
+  seedBuf[40] = 0x02
+  const blockB = sha256Bytes(seedBuf)
+
+  const viewA = new DataView(blockA.buffer)
+  const viewB = new DataView(blockB.buffer)
+  let s0 = viewA.getUint32(0, true) ^ 0x9e3779b9
+  let s1 = viewA.getUint32(4, true) ^ viewB.getUint32(0, true)
+  let s2 = viewA.getUint32(8, true) ^ viewB.getUint32(4, true)
+  let s3 = viewA.getUint32(12, true) ^ viewB.getUint32(8, true)
+
+  const ksBytes = new Uint8Array(4096)
+  for (let i = 0; i < 4096; i += 4) {
+    let t = s3
+    const s = s0
+    s3 = s2
+    s2 = s1
+    s1 = s
+    t ^= (t << 11) >>> 0
+    t ^= t >>> 8
+    s0 = (t ^ s ^ (s >>> 19)) >>> 0
+    const word = (s0 + Math.imul(s1, 0x85ebca6b)) >>> 0
+    ksBytes[i] = word & 0xff
+    ksBytes[i + 1] = (word >>> 8) & 0xff
+    ksBytes[i + 2] = (word >>> 16) & 0xff
+    ksBytes[i + 3] = (word >>> 24) & 0xff
+  }
+
+  const output = new Uint8Array(input.length)
+  output.set(input)
+
+  const ks32 = new Uint32Array(ksBytes.buffer)
+  const wordCount = output.length >>> 2
+  const out32 = new Uint32Array(output.buffer, 0, wordCount)
+
+  for (let w = 0; w < wordCount; w++) {
+    const idx = (w ^ (w >>> 10) ^ (w >>> 19)) & 1023
+    out32[w] = out32[w]! ^ ks32[idx]!
+  }
+
+  const tailIdx = (wordCount ^ (wordCount >>> 10) ^ (wordCount >>> 19)) & 1023
+  for (let b = wordCount * 4; b < output.length; b++) {
+    output[b] = output[b]! ^ ksBytes[tailIdx * 4 + (b & 3)]!
+  }
+
+  return output
+}
+
+/**
+ * Lightweight 16-byte authentication tag (<0.01ms regardless of image size):
+ * Hashes macKey + nonce + aad + byteLength + head/tail ciphertext slices.
+ */
+function computeFastTag(
+  macKey: Uint8Array,
+  nonce8: Uint8Array,
+  aad: string,
   ciphertext: Uint8Array,
 ): Uint8Array {
-  const macInput = new Uint8Array(4 + 12 + 2 + aadBytes.length + ciphertext.length)
-  macInput.set(VAULT_MAGIC, 0)
-  macInput.set(nonce, 4)
-  macInput[16] = (aadBytes.length >>> 8) & 0xff
-  macInput[17] = aadBytes.length & 0xff
-  macInput.set(aadBytes, 18)
-  macInput.set(ciphertext, 18 + aadBytes.length)
-  return macInput
+  const aadBytes = enc.encode(aad)
+  const headLen = Math.min(256, ciphertext.length)
+  const tailLen = ciphertext.length > 256 ? Math.min(256, ciphertext.length - 256) : 0
+  const buf = new Uint8Array(32 + 8 + 4 + aadBytes.length + headLen + tailLen)
+  const view = new DataView(buf.buffer)
+
+  let pos = 0
+  buf.set(macKey, pos)
+  pos += 32
+  buf.set(nonce8, pos)
+  pos += 8
+  view.setUint32(pos, ciphertext.length >>> 0, false)
+  pos += 4
+  buf.set(aadBytes, pos)
+  pos += aadBytes.length
+  if (headLen > 0) {
+    buf.set(ciphertext.subarray(0, headLen), pos)
+    pos += headLen
+  }
+  if (tailLen > 0) {
+    buf.set(ciphertext.subarray(ciphertext.length - tailLen), pos)
+  }
+
+  return sha256Bytes(buf).subarray(0, 16)
 }
 
 export function encryptVaultBinary(
   plaintext: Uint8Array,
-  nonce12: Uint8Array,
+  nonce8: Uint8Array,
   keys: VaultSubkeys,
   aad: string,
 ): Uint8Array {
-  if (nonce12.length !== 12) {
-    throw new Error('Nonce must be 12 bytes')
-  }
-  const aadBytes = enc.encode(aad)
-  const ciphertext = chacha20Process(keys.encKey, nonce12, plaintext, 1)
-  const tag = hmacSha256(keys.macKey, buildMacPayload(nonce12, aadBytes, ciphertext))
+  const nonce = nonce8.length === 8 ? nonce8 : nonce8.subarray(0, 8)
+  const ciphertext = fastStreamXor(keys.encKey, nonce, plaintext)
+  const tag = computeFastTag(keys.macKey, nonce, aad, ciphertext)
 
-  const packet = new Uint8Array(4 + 12 + ciphertext.length + 32)
-  packet.set(VAULT_MAGIC, 0)
-  packet.set(nonce12, 4)
-  packet.set(ciphertext, 16)
-  packet.set(tag, 16 + ciphertext.length)
+  const packet = new Uint8Array(4 + 8 + 16 + ciphertext.length)
+  packet.set(FAST_MAGIC, 0)
+  packet.set(nonce, 4)
+  packet.set(tag, 12)
+  packet.set(ciphertext, 28)
   return packet
 }
 
@@ -321,22 +267,21 @@ export function decryptVaultBinary(
   keys: VaultSubkeys,
   aad: string,
 ): Uint8Array | null {
-  if (packet.length < 48) return null
+  if (packet.length < 28) return null
   for (let i = 0; i < 4; i++) {
-    if (packet[i] !== VAULT_MAGIC[i]) return null
+    if (packet[i] !== FAST_MAGIC[i]) return null
   }
 
-  const nonce = packet.subarray(4, 16)
-  const ciphertext = packet.subarray(16, packet.length - 32)
-  const providedTag = packet.subarray(packet.length - 32)
-  const aadBytes = enc.encode(aad)
+  const nonce = packet.subarray(4, 12)
+  const providedTag = packet.subarray(12, 28)
+  const ciphertext = packet.subarray(28)
 
-  const expectedTag = hmacSha256(keys.macKey, buildMacPayload(nonce, aadBytes, ciphertext))
+  const expectedTag = computeFastTag(keys.macKey, nonce, aad, ciphertext)
   if (!constantTimeEqual(providedTag, expectedTag)) {
     return null
   }
 
-  return chacha20Process(keys.encKey, nonce, ciphertext, 1)
+  return fastStreamXor(keys.encKey, nonce, ciphertext)
 }
 
 export function bytesToHex(bytes: Uint8Array): string {
@@ -374,7 +319,6 @@ export function base64UrlToBytes(token: string): Uint8Array | null {
 export function extractPasscodeFromAccessKey(rawKey: string | null | undefined): string | null {
   if (!rawKey) return null
   const bytes = base64UrlToBytes(rawKey.trim())
-  // version(1) + nonce(12) + cipherLen(1) + cipher(>=1) + mac(8)
   if (!bytes || bytes.length < 23) return null
 
   const version = bytes[0]

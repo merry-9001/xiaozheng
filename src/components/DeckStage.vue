@@ -233,7 +233,23 @@ onBeforeUnmount(() => {
         >
           <div class="card-glow-border" />
           <div class="card-media">
-            <img :src="item.src" :alt="item.title" loading="eager" draggable="false" />
+            <img
+              v-if="item.src"
+              :src="item.src"
+              :alt="item.title"
+              loading="eager"
+              draggable="false"
+              class="card-img"
+            />
+            <div
+              v-else
+              class="card-media-placeholder"
+              :style="{
+                '--card-accent': item.accentColor,
+                '--card-secondary': item.secondaryColor,
+              }"
+              aria-hidden="true"
+            />
             <div
               v-if="index === activeIndex"
               class="card-glare"
@@ -390,7 +406,34 @@ onBeforeUnmount(() => {
     width: 100%;
     height: 100%;
     object-fit: cover;
+    animation: cardMediaFadeIn 0.36s ease;
     transition: transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}
+
+.card-media-placeholder {
+  width: 100%;
+  height: 100%;
+  background:
+    radial-gradient(
+      circle at 30% 24%,
+      color-mix(in srgb, var(--card-accent, #f5c77a) 26%, transparent),
+      transparent 62%
+    ),
+    radial-gradient(
+      circle at 75% 78%,
+      color-mix(in srgb, var(--card-secondary, #f29ca3) 20%, transparent),
+      transparent 62%
+    ),
+    linear-gradient(160deg, #161b33 0%, #0b0e1c 100%);
+}
+
+@keyframes cardMediaFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
   }
 }
 

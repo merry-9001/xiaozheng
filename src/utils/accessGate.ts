@@ -1,4 +1,5 @@
-import type { GalleryItem } from '@/types/gallery'
+import { reactive } from 'vue'
+import { ENCRYPTED_MANIFEST_B64 } from 'virtual:vault-manifest'
 import type { UnlockedVault, VaultAssetEntry, VaultManifest } from '@/types/vault'
 import {
   base64UrlToBytes,
@@ -7,7 +8,6 @@ import {
   deriveBaseDigest,
   deriveVaultSubkeys,
   extractPasscodeFromAccessKey,
-  stretchMasterKey,
   type VaultSubkeys,
 } from '@/utils/vaultCrypto'
 
@@ -16,25 +16,21 @@ const LEGACY_SESSION_KEY = 'xz_gate_verified_v1'
 
 const dec = new TextDecoder()
 
-let cachedManifestPacket: Uint8Array | null = null
-let capturedInitialUrlPasscode: string | null | undefined
+let decodedManifestPacket: Uint8Array | null = null
 
-export type UnlockAttemptResult =
-  { status: 'ok'; vault: UnlockedVault } | { status: 'invalid_key' } | { status: 'network_error' }
-
-function clearLegacySession(): void {
-  try {
-    sessionStorage.removeItem(LEGACY_SESSION_KEY)
-  } catch {
-    // Ignore storage errors
+function getManifestPacket(): Uint8Array | null {
+  if (!decodedManifestPacket) {
+    decodedManifestPacket = base64UrlToBytes(ENCRYPTED_MANIFEST_B64)
   }
+  return decodedManifestPacket
 }
 
-function saveSessionTicket(stretchedKey: Uint8Array): void {
+function saveSessionTicket(baseDigest: Uint8Array): void {
   try {
-    sessionStorage.setItem(SESSION_TICKET_KEY, bytesToBase64Url(stretchedKey))
+    sessionStorage.setItem(SESSION_TICKET_KEY, bytesToBase64Url(baseDigest))
+    sessionStorage.removeItem(LEGACY_SESSION_KEY)
   } catch {
-    // Ignore private-mode storage restrictions
+    // Ignore storage restrictions in private mode
   }
 }
 
@@ -49,6 +45,7 @@ export function clearSessionTicket(): void {
 
 function readSessionTicket(): Uint8Array | null {
   try {
+    sessionStorage.removeItem(LEGACY_SESSION_KEY)
     const raw = sessionStorage.getItem(SESSION_TICKET_KEY)
     if (!raw) return null
     const bytes = base64UrlToBytes(raw)
@@ -62,192 +59,194 @@ function readSessionTicket(): Uint8Array | null {
   }
 }
 
-function consumeInitialUrlPasscode(): string | null {
-  if (capturedInitialUrlPasscode !== undefined) {
-    return capturedInitialUrlPasscode
-  }
-  if (typeof window === 'undefined') {
-    capturedInitialUrlPasscode = null
-    return null
-  }
-
-  clearLegacySession()
-
-  const params = new URLSearchParams(window.location.search)
-  const keyParam = params.get('key')
-  if (!keyParam) {
-    capturedInitialUrlPasscode = null
-    return null
-  }
-
-  // Always strip `?key=` from the address bar immediately so it never lingers in URL/DOM
-  params.delete('key')
-  const nextSearch = params.toString()
-  const cleanUrl = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ''}${window.location.hash}`
-  try {
-    window.history.replaceState(null, '', cleanUrl)
-  } catch {
-    // Ignore history API restrictions
-  }
-
-  capturedInitialUrlPasscode = extractPasscodeFromAccessKey(keyParam)
-  return capturedInitialUrlPasscode
-}
-
-async function fetchVaultPacket(vaultPath: string): Promise<Uint8Array> {
+async function fetchAndDecryptAsset(entry: VaultAssetEntry, keys: VaultSubkeys): Promise<string> {
   const baseUrl = import.meta.env.BASE_URL || './'
   const normalizedBase = baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`
-  const normalizedPath = vaultPath.replace(/^\/+/, '')
+  const normalizedPath = entry.vaultPath.replace(/^\/+/, '')
+
   const response = await fetch(`${normalizedBase}${normalizedPath}`, {
     credentials: 'same-origin',
   })
   if (!response.ok) {
-    throw new Error(`Vault request failed: ${response.status}`)
+    throw new Error(`Vault asset HTTP ${response.status}`)
   }
-  const buffer = await response.arrayBuffer()
-  return new Uint8Array(buffer)
+
+  const packet = new Uint8Array(await response.arrayBuffer())
+  const plain = decryptVaultBinary(packet, keys, `asset:${entry.assetId}`)
+  if (!plain) {
+    throw new Error('Asset verification failed')
+  }
+
+  const copy = new Uint8Array(plain.byteLength)
+  copy.set(plain)
+  return URL.createObjectURL(new Blob([copy], { type: entry.mimeType }))
 }
 
-async function decryptAssetToObjectUrl(
-  entry: VaultAssetEntry,
+function buildCoverflowPriorityOrder(total: number): number[] {
+  if (total <= 0) return []
+  const order: number[] = [0]
+  for (let step = 1; order.length < total; step++) {
+    const right = step
+    const left = total - step
+    if (right < total && !order.includes(right)) {
+      order.push(right)
+    }
+    if (left > 0 && left < total && !order.includes(left)) {
+      order.push(left)
+    }
+  }
+  return order
+}
+
+/**
+ * Loads encrypted gallery images progressively in the background without blocking first paint:
+ * 1) Center active card (#0) gets full bandwidth first
+ * 2) Adjacent left/right 3D cards (#1, #last) load next
+ * 3) Remaining cards & optional custom audio load afterwards
+ */
+async function loadVaultAssetsProgressively(
+  manifest: VaultManifest,
   keys: VaultSubkeys,
-  cache: Map<string, Promise<string>>,
-  createdUrls: string[],
-): Promise<string> {
-  const existing = cache.get(entry.vaultPath)
-  if (existing) return existing
+  targetVault: UnlockedVault,
+): Promise<void> {
+  const inflight = new Map<string, Promise<string>>()
 
-  const task = (async () => {
-    const packet = await fetchVaultPacket(entry.vaultPath)
-    const plain = decryptVaultBinary(packet, keys, `asset:${entry.assetId}`)
-    if (!plain) {
-      throw new Error('Asset authentication failed')
+  const loadEntry = (entry: VaultAssetEntry): Promise<string> => {
+    const cached = inflight.get(entry.vaultPath)
+    if (cached) return cached
+    const promise = fetchAndDecryptAsset(entry, keys).then((url) => {
+      targetVault.objectUrls.push(url)
+      return url
+    })
+    inflight.set(entry.vaultPath, promise)
+    return promise
+  }
+
+  const loadItemAtIndex = async (idx: number): Promise<void> => {
+    const srcMeta = manifest.items[idx]
+    const dstItem = targetVault.items[idx]
+    if (!srcMeta || !dstItem || dstItem.src) return
+    try {
+      dstItem.src = await loadEntry(srcMeta)
+    } catch {
+      // Keep graceful card placeholder if individual network request fails
     }
-    const copy = new Uint8Array(plain.byteLength)
-    copy.set(plain)
-    const blob = new Blob([copy], { type: entry.mimeType })
-    const url = URL.createObjectURL(blob)
-    createdUrls.push(url)
-    return url
-  })()
+  }
 
-  cache.set(entry.vaultPath, task)
-  return task
+  const order = buildCoverflowPriorityOrder(manifest.items.length)
+  if (order.length > 0) {
+    // Give 100% bandwidth to the primary center card first
+    await loadItemAtIndex(order[0]!)
+  }
+
+  if (order.length > 1) {
+    const neighbors = order.slice(1, 3)
+    await Promise.all(neighbors.map((idx) => loadItemAtIndex(idx)))
+  }
+
+  const restTasks: Promise<void>[] = order.slice(3).map((idx) => loadItemAtIndex(idx))
+  if (manifest.customAudio) {
+    const audioEntry = manifest.customAudio
+    restTasks.push(
+      loadEntry(audioEntry)
+        .then((url) => {
+          targetVault.customAudioUrl = url
+        })
+        .catch(() => {}),
+    )
+  }
+
+  if (restTasks.length > 0) {
+    await Promise.all(restTasks)
+  }
 }
 
-async function decryptVaultWithStretchedKey(
-  stretchedKey: Uint8Array,
-): Promise<UnlockAttemptResult> {
-  let manifestPacket = cachedManifestPacket
-  if (!manifestPacket) {
-    try {
-      manifestPacket = await fetchVaultPacket('vault/manifest.bin')
-      cachedManifestPacket = manifestPacket
-    } catch {
-      return { status: 'network_error' }
-    }
-  }
+function unlockFromBaseDigestSync(baseDigest: Uint8Array): UnlockedVault | null {
+  const manifestPacket = getManifestPacket()
+  if (!manifestPacket) return null
 
-  const keys = deriveVaultSubkeys(stretchedKey)
+  const keys = deriveVaultSubkeys(baseDigest)
   const manifestPlain = decryptVaultBinary(manifestPacket, keys, 'manifest')
-  if (!manifestPlain) {
-    return { status: 'invalid_key' }
-  }
+  if (!manifestPlain) return null
 
   let manifest: VaultManifest
   try {
     manifest = JSON.parse(dec.decode(manifestPlain)) as VaultManifest
   } catch {
-    return { status: 'invalid_key' }
+    return null
   }
 
-  const createdUrls: string[] = []
-  const assetPromiseCache = new Map<string, Promise<string>>()
+  const unlockedVault = reactive<UnlockedVault>({
+    config: manifest.config,
+    categories: manifest.categories,
+    items: manifest.items.map((item) => ({
+      id: item.id,
+      title: item.title,
+      subtitle: item.subtitle,
+      category: item.category,
+      categoryLabel: item.categoryLabel,
+      src: '',
+      accentColor: item.accentColor,
+      secondaryColor: item.secondaryColor,
+      location: item.location,
+      tags: item.tags,
+      isCustom: item.isCustom,
+    })),
+    melodyScore: manifest.melodyScore,
+    customAudioUrl: undefined,
+    objectUrls: [],
+  })
 
-  try {
-    const itemsPromise = Promise.all(
-      manifest.items.map(async (vaultItem): Promise<GalleryItem> => {
-        const { assetId, vaultPath, mimeType, ...itemMeta } = vaultItem
-        const objectUrl = await decryptAssetToObjectUrl(
-          { assetId, vaultPath, mimeType },
-          keys,
-          assetPromiseCache,
-          createdUrls,
-        )
-        return {
-          ...itemMeta,
-          src: objectUrl,
-        }
-      }),
-    )
+  // Kick off non-blocking progressive image decryption in the background
+  void loadVaultAssetsProgressively(manifest, keys, unlockedVault)
 
-    const audioPromise = manifest.customAudio
-      ? decryptAssetToObjectUrl(manifest.customAudio, keys, assetPromiseCache, createdUrls)
-      : Promise.resolve(undefined)
-
-    const [items, customAudioUrl] = await Promise.all([itemsPromise, audioPromise])
-
-    return {
-      status: 'ok',
-      vault: {
-        config: manifest.config,
-        categories: manifest.categories,
-        items,
-        melodyScore: manifest.melodyScore,
-        customAudioUrl,
-        objectUrls: createdUrls,
-      },
-    }
-  } catch {
-    createdUrls.forEach((url) => URL.revokeObjectURL(url))
-    return { status: 'network_error' }
-  }
+  return unlockedVault
 }
 
-export async function unlockVaultWithPasscode(input: string): Promise<UnlockAttemptResult> {
+export function unlockVaultWithPasscode(input: string): UnlockedVault | null {
   const trimmed = input.trim()
-  if (!trimmed) {
-    return { status: 'invalid_key' }
-  }
+  if (!trimmed) return null
 
-  const stretchedKey = stretchMasterKey(deriveBaseDigest(trimmed))
-  const result = await decryptVaultWithStretchedKey(stretchedKey)
-  if (result.status === 'ok') {
-    saveSessionTicket(stretchedKey)
+  const baseDigest = deriveBaseDigest(trimmed)
+  const vault = unlockFromBaseDigestSync(baseDigest)
+  if (vault) {
+    saveSessionTicket(baseDigest)
   }
-  return result
+  return vault
 }
 
-export function hasPendingInitialUnlock(): boolean {
-  if (typeof window === 'undefined') return false
-  const urlPasscode = consumeInitialUrlPasscode()
-  if (urlPasscode) return true
-  return readSessionTicket() !== null
-}
-
-export async function tryInitialVaultUnlock(): Promise<UnlockedVault | null> {
+export function resolveInitialVaultSync(): UnlockedVault | null {
   if (typeof window === 'undefined') return null
 
-  const urlPasscode = consumeInitialUrlPasscode()
-  capturedInitialUrlPasscode = null
-  if (urlPasscode) {
-    const res = await unlockVaultWithPasscode(urlPasscode)
-    if (res.status === 'ok') {
-      return res.vault
+  const params = new URLSearchParams(window.location.search)
+  const keyParam = params.get('key')
+
+  if (keyParam) {
+    params.delete('key')
+    const nextSearch = params.toString()
+    const cleanUrl = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ''}${window.location.hash}`
+    try {
+      window.history.replaceState(null, '', cleanUrl)
+    } catch {
+      // Ignore history API restrictions
+    }
+
+    const decodedPasscode = extractPasscodeFromAccessKey(keyParam)
+    if (decodedPasscode) {
+      const vault = unlockVaultWithPasscode(decodedPasscode)
+      if (vault) return vault
     }
   }
 
   const ticket = readSessionTicket()
   if (!ticket) return null
 
-  const res = await decryptVaultWithStretchedKey(ticket)
-  if (res.status === 'ok') {
-    return res.vault
-  }
-  if (res.status === 'invalid_key') {
+  const vault = unlockFromBaseDigestSync(ticket)
+  if (!vault) {
     clearSessionTicket()
+    return null
   }
-  return null
+  return vault
 }
 
 export function revokeVaultUrls(vault: UnlockedVault | null | undefined): void {

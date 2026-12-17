@@ -1,14 +1,12 @@
 import {
   deriveBaseDigest,
   deriveVaultSubkeys,
-  stretchMasterKey,
   type VaultSubkeys,
 } from '../src/utils/vaultCrypto'
 
 /**
  * Node-only build secret holder.
- * IMPORTANT: Never import this file from anything inside `src/` so the base digest
- * never enters the browser bundle. Only `scripts/privateVaultPlugin.ts` (Node/Vite) uses it.
+ * IMPORTANT: Never import this file from anything inside `src/`.
  */
 const M0 = [0x5a, 0xc3, 0x19, 0x8e, 0x47, 0xb2, 0x6d, 0xf1]
 const T0 = [
@@ -31,7 +29,6 @@ export function resolveBuildVaultSubkeys(): VaultSubkeys {
 
   const envPasscode = process.env.VAULT_PASSCODE?.trim()
   const baseDigest = envPasscode ? deriveBaseDigest(envPasscode) : resolveDefaultBaseDigest()
-  const stretchedKey = stretchMasterKey(baseDigest)
-  cachedSubkeys = deriveVaultSubkeys(stretchedKey)
+  cachedSubkeys = deriveVaultSubkeys(baseDigest)
   return cachedSubkeys
 }

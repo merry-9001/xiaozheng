@@ -121,7 +121,11 @@ onBeforeUnmount(() => {
         @touchend="onTouchEnd"
       >
         <!-- Dynamic Ambient Blurred Backdrop -->
-        <div class="lightbox-ambient" :style="{ backgroundImage: `url(${currentItem.src})` }" />
+        <div
+          v-if="currentItem.src"
+          class="lightbox-ambient"
+          :style="{ backgroundImage: `url(${currentItem.src})` }"
+        />
 
         <!-- Top HUD -->
         <header class="lightbox-top" :class="{ 'is-hidden': !showHud }">
@@ -176,7 +180,7 @@ onBeforeUnmount(() => {
               class="lightbox-figure"
               :class="{ 'is-zoomed': isZoomed, 'is-ken-burns': isSlideshow && !isZoomed }"
             >
-              <img :src="currentItem.src" :alt="currentItem.title" />
+              <img v-if="currentItem.src" :src="currentItem.src" :alt="currentItem.title" />
             </figure>
           </Transition>
 

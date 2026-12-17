@@ -16,12 +16,15 @@ import type {
   VaultManifest,
 } from '../src/types/vault'
 import {
-  bytesToHex,
+  bytesToBase64Url,
+  deriveAssetIdHash,
   encryptVaultBinary,
-  hmacSha256,
   type VaultSubkeys,
 } from '../src/utils/vaultCrypto'
 import { resolveBuildVaultSubkeys } from './vaultSecret'
+
+const VIRTUAL_MANIFEST_ID = 'virtual:vault-manifest'
+const RESOLVED_VIRTUAL_MANIFEST_ID = '\0virtual:vault-manifest'
 
 const enc = new TextEncoder()
 
@@ -30,11 +33,6 @@ interface VaultSourceData {
   categories: GalleryCategoryOption[]
   items: GalleryItem[]
   melodyScore: NoteEvent[]
-}
-
-interface EncryptedVaultBundle {
-  manifestBin: Uint8Array
-  assets: Map<string, Uint8Array>
 }
 
 const MIME_BY_EXT: Record<string, string> = {
@@ -73,33 +71,19 @@ function resolvePrivateFilePath(privateRoot: string, rawPath: string): string {
   return resolved
 }
 
-function deriveOpaqueAssetId(keys: VaultSubkeys, logicalPath: string): string {
-  const digest = hmacSha256(keys.macKey, enc.encode(`vault-asset-id-v1:${logicalPath}`))
-  return bytesToHex(digest).slice(0, 20)
-}
-
-function encryptPrivateFile(
+function buildAssetEntry(
   privateRoot: string,
   rawPath: string,
   keys: VaultSubkeys,
-  assets: Map<string, Uint8Array>,
+  assetFileMap: Map<string, { absPath: string; assetId: string }>,
 ): VaultAssetEntry {
   const normalized = normalizeRelativeAssetPath(rawPath)
   const absPath = resolvePrivateFilePath(privateRoot, normalized)
-  const assetId = deriveOpaqueAssetId(keys, normalized)
+  const assetId = deriveAssetIdHash(keys.macKey, normalized)
   const vaultPath = `vault/${assetId}.bin`
   const mimeType = getMimeType(absPath)
 
-  if (!assets.has(vaultPath)) {
-    const rawBytes = new Uint8Array(readFileSync(absPath))
-    const encrypted = encryptVaultBinary(
-      rawBytes,
-      new Uint8Array(randomBytes(12)),
-      keys,
-      `asset:${assetId}`,
-    )
-    assets.set(vaultPath, encrypted)
-  }
+  assetFileMap.set(vaultPath, { absPath, assetId })
 
   return {
     assetId,
@@ -108,13 +92,19 @@ function encryptPrivateFile(
   }
 }
 
-function compileEncryptedVault(privateRoot: string, source: VaultSourceData): EncryptedVaultBundle {
+function buildManifestPacket(
+  privateRoot: string,
+  source: VaultSourceData,
+): {
+  manifestPacket: Uint8Array
+  assetFileMap: Map<string, { absPath: string; assetId: string }>
+} {
   const keys = resolveBuildVaultSubkeys()
-  const assets = new Map<string, Uint8Array>()
+  const assetFileMap = new Map<string, { absPath: string; assetId: string }>()
 
   const vaultItems: VaultGalleryItem[] = source.items.map((item) => {
     const { src, ...rest } = item
-    const entry = encryptPrivateFile(privateRoot, src, keys, assets)
+    const entry = buildAssetEntry(privateRoot, src, keys, assetFileMap)
     return {
       ...rest,
       ...entry,
@@ -124,7 +114,7 @@ function compileEncryptedVault(privateRoot: string, source: VaultSourceData): En
   let customAudio: VaultAssetEntry | undefined
   const rawAudioSrc = source.config.music.customAudioSrc?.trim()
   if (rawAudioSrc) {
-    customAudio = encryptPrivateFile(privateRoot, rawAudioSrc, keys, assets)
+    customAudio = buildAssetEntry(privateRoot, rawAudioSrc, keys, assetFileMap)
   }
 
   const sanitizedConfig: BirthdayConfig = {
@@ -145,21 +135,19 @@ function compileEncryptedVault(privateRoot: string, source: VaultSourceData): En
   }
 
   const manifestBytes = enc.encode(JSON.stringify(manifest))
-  const manifestBin = encryptVaultBinary(
+  const manifestPacket = encryptVaultBinary(
     manifestBytes,
-    new Uint8Array(randomBytes(12)),
+    new Uint8Array(randomBytes(8)),
     keys,
     'manifest',
   )
 
-  return {
-    manifestBin,
-    assets,
-  }
+  return { manifestPacket, assetFileMap }
 }
 
 export function privateVaultPlugin(): Plugin {
   let projectRoot = process.cwd()
+  let devServer: import('vite').ViteDevServer | null = null
 
   return {
     name: 'xiaozheng-private-vault',
@@ -168,7 +156,53 @@ export function privateVaultPlugin(): Plugin {
       projectRoot = config.root
     },
 
+    resolveId(id) {
+      if (id === VIRTUAL_MANIFEST_ID) {
+        return RESOLVED_VIRTUAL_MANIFEST_ID
+      }
+      return null
+    },
+
+    async load(id) {
+      if (id !== RESOLVED_VIRTUAL_MANIFEST_ID) return null
+      const privateRoot = path.resolve(projectRoot, 'src/private')
+      let source: VaultSourceData = {
+        config: BIRTHDAY_CONFIG,
+        categories: GALLERY_CATEGORIES,
+        items: DEFAULT_GALLERY_ITEMS,
+        melodyScore: MELODY_SCORE,
+      }
+      if (devServer) {
+        const [cfgMod, itemsMod, melodyMod] = await Promise.all([
+          devServer.ssrLoadModule('/src/data/birthdayConfig.ts'),
+          devServer.ssrLoadModule('/src/data/galleryItems.ts'),
+          devServer.ssrLoadModule('/src/data/melodyScore.ts'),
+        ])
+        source = {
+          config: cfgMod.BIRTHDAY_CONFIG as BirthdayConfig,
+          categories: itemsMod.GALLERY_CATEGORIES as GalleryCategoryOption[],
+          items: itemsMod.DEFAULT_GALLERY_ITEMS as GalleryItem[],
+          melodyScore: melodyMod.MELODY_SCORE as NoteEvent[],
+        }
+      }
+      const { manifestPacket } = buildManifestPacket(privateRoot, source)
+      const encoded = bytesToBase64Url(manifestPacket)
+      return `export const ENCRYPTED_MANIFEST_B64 = ${JSON.stringify(encoded)};\n`
+    },
+
+    handleHotUpdate({ file, server }) {
+      const normalized = file.replace(/\\/g, '/')
+      if (normalized.includes('/src/data/')) {
+        const mod = server.moduleGraph.getModuleById(RESOLVED_VIRTUAL_MANIFEST_ID)
+        if (mod) {
+          server.moduleGraph.invalidateModule(mod)
+          server.ws.send({ type: 'full-reload' })
+        }
+      }
+    },
+
     configureServer(server) {
+      devServer = server
       server.middlewares.use(async (req, res, next) => {
         if (!req.url) {
           next()
@@ -184,23 +218,22 @@ export function privateVaultPlugin(): Plugin {
           return
         }
 
-        // Prevent direct access to private source files via DevTools in dev mode
         const normalizedPath = pathname.replace(/\\/g, '/').toLowerCase()
         if (
           normalizedPath.startsWith('/src/data/') ||
           normalizedPath.startsWith('/src/private/') ||
           normalizedPath.startsWith('/scripts/') ||
-          normalizedPath.includes('/@fs/') &&
+          (normalizedPath.includes('/@fs/') &&
             (normalizedPath.includes('/src/data/') ||
               normalizedPath.includes('/src/private/') ||
-              normalizedPath.includes('/scripts/'))
+              normalizedPath.includes('/scripts/')))
         ) {
           res.statusCode = 404
           res.end('Not Found')
           return
         }
 
-        const vaultMatch = pathname.match(/\/vault\/([a-z0-9]+)\.bin$/i)
+        const vaultMatch = pathname.match(/\/vault\/([a-f0-9]+)\.bin$/i)
         if (!vaultMatch) {
           next()
           return
@@ -214,29 +247,34 @@ export function privateVaultPlugin(): Plugin {
             server.ssrLoadModule('/src/data/melodyScore.ts'),
           ])
 
-          const bundle = compileEncryptedVault(privateRoot, {
+          const { assetFileMap } = buildManifestPacket(privateRoot, {
             config: cfgMod.BIRTHDAY_CONFIG as BirthdayConfig,
             categories: itemsMod.GALLERY_CATEGORIES as GalleryCategoryOption[],
             items: itemsMod.DEFAULT_GALLERY_ITEMS as GalleryItem[],
             melodyScore: melodyMod.MELODY_SCORE as NoteEvent[],
           })
 
-          const targetName = vaultMatch[1]!
-          const payload =
-            targetName === 'manifest'
-              ? bundle.manifestBin
-              : bundle.assets.get(`vault/${targetName}.bin`)
-
-          if (!payload) {
+          const vaultPath = `vault/${vaultMatch[1]!}.bin`
+          const target = assetFileMap.get(vaultPath)
+          if (!target) {
             res.statusCode = 404
             res.end('Not Found')
             return
           }
 
+          const keys = resolveBuildVaultSubkeys()
+          const rawBytes = new Uint8Array(readFileSync(target.absPath))
+          const encrypted = encryptVaultBinary(
+            rawBytes,
+            new Uint8Array(randomBytes(8)),
+            keys,
+            `asset:${target.assetId}`,
+          )
+
           res.statusCode = 200
           res.setHeader('Content-Type', 'application/octet-stream')
           res.setHeader('Cache-Control', 'no-store')
-          res.end(Buffer.from(payload))
+          res.end(Buffer.from(encrypted))
         } catch (err) {
           server.config.logger.error(`[private-vault] ${String(err)}`)
           res.statusCode = 500
@@ -247,20 +285,22 @@ export function privateVaultPlugin(): Plugin {
 
     generateBundle() {
       const privateRoot = path.resolve(projectRoot, 'src/private')
-      const bundle = compileEncryptedVault(privateRoot, {
+      const keys = resolveBuildVaultSubkeys()
+      const { assetFileMap } = buildManifestPacket(privateRoot, {
         config: BIRTHDAY_CONFIG,
         categories: GALLERY_CATEGORIES,
         items: DEFAULT_GALLERY_ITEMS,
         melodyScore: MELODY_SCORE,
       })
 
-      this.emitFile({
-        type: 'asset',
-        fileName: 'vault/manifest.bin',
-        source: bundle.manifestBin,
-      })
-
-      for (const [fileName, encryptedBytes] of bundle.assets.entries()) {
+      for (const [fileName, target] of assetFileMap.entries()) {
+        const rawBytes = new Uint8Array(readFileSync(target.absPath))
+        const encryptedBytes = encryptVaultBinary(
+          rawBytes,
+          new Uint8Array(randomBytes(8)),
+          keys,
+          `asset:${target.assetId}`,
+        )
         this.emitFile({
           type: 'asset',
           fileName,

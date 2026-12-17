@@ -53,7 +53,7 @@ const filteredItems = computed(() => {
         @click="emit('select', item)"
       >
         <div class="grid-media">
-          <img :src="item.src" :alt="item.title" loading="lazy" />
+          <img v-if="item.src" :src="item.src" :alt="item.title" loading="lazy" />
           <div class="grid-sheen" />
           <div class="grid-scrim" />
         </div>
