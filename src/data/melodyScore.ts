@@ -28,7 +28,7 @@ export const MELODY_SCORE: NoteEvent[] = [
   { beat: 13.0, dur: 1.0, melody: 72, chord: [53, 57, 65] }, // C5 (F maj)
   { beat: 14.0, dur: 1.0, melody: 69 }, // A4
   { beat: 15.0, dur: 1.0, melody: 65, chord: [58, 62, 65] }, // F4 (Bb maj)
-  // Bar 6: Dear Mom
+  // Bar 6: Xiao-zheng
   { beat: 16.0, dur: 1.0, melody: 64 }, // E4
   { beat: 17.0, dur: 1.5, melody: 62, chord: [58, 62, 65] }, // D4
   // Pick-up: Happy
