@@ -1,43 +1,24 @@
 import type { NoteEvent } from '../types/vault'
 
-// "Happy Birthday" in F Major (warm, gentle music-box register)
-// 3/4 time, 24 beats total (with gentle 2-beat breathing space before loop)
+// Gentle Pachelbel's Canon in C Major (warm, peaceful music-box arrangement)
+// Chord progression: C - G - Am - Em - F - C - F - G, resolving warmly to C
 export const MELODY_SCORE: NoteEvent[] = [
-  // Pick-up: Happy
-  { beat: 0.0, dur: 0.75, melody: 60 }, // C4
-  { beat: 0.75, dur: 0.25, melody: 60 }, // C4
-  // Bar 1: Birth-day to
-  { beat: 1.0, dur: 1.0, melody: 62, chord: [53, 57, 60] }, // D4 (F maj)
-  { beat: 2.0, dur: 1.0, melody: 60 }, // C4
-  { beat: 3.0, dur: 1.0, melody: 65, chord: [53, 57, 60] }, // F4
-  // Bar 2: you
-  { beat: 4.0, dur: 2.0, melody: 64, chord: [52, 55, 60] }, // E4 (C maj)
-  // Pick-up: Happy
-  { beat: 6.0, dur: 0.75, melody: 60 }, // C4
-  { beat: 6.75, dur: 0.25, melody: 60 }, // C4
-  // Bar 3: Birth-day to
-  { beat: 7.0, dur: 1.0, melody: 62, chord: [52, 55, 58] }, // D4 (C7)
-  { beat: 8.0, dur: 1.0, melody: 60 }, // C4
-  { beat: 9.0, dur: 1.0, melody: 67, chord: [52, 55, 60] }, // G4
-  // Bar 4: you
-  { beat: 10.0, dur: 2.0, melody: 65, chord: [53, 57, 60] }, // F4 (F maj)
-  // Pick-up: Happy
-  { beat: 12.0, dur: 0.75, melody: 60 }, // C4
-  { beat: 12.75, dur: 0.25, melody: 60 }, // C4
-  // Bar 5: Birth-day dear
-  { beat: 13.0, dur: 1.0, melody: 72, chord: [53, 57, 65] }, // C5 (F maj)
-  { beat: 14.0, dur: 1.0, melody: 69 }, // A4
-  { beat: 15.0, dur: 1.0, melody: 65, chord: [58, 62, 65] }, // F4 (Bb maj)
-  // Bar 6: Dear Mom
-  { beat: 16.0, dur: 1.0, melody: 64 }, // E4
-  { beat: 17.0, dur: 1.5, melody: 62, chord: [58, 62, 65] }, // D4
-  // Pick-up: Happy
-  { beat: 18.75, dur: 0.75, melody: 70 }, // Bb4
-  { beat: 19.5, dur: 0.25, melody: 70 }, // Bb4
-  // Bar 7: Birth-day to
-  { beat: 19.75, dur: 1.0, melody: 69, chord: [53, 57, 60] }, // A4 (F/C)
-  { beat: 20.75, dur: 1.0, melody: 65 }, // F4
-  { beat: 21.75, dur: 1.0, melody: 67, chord: [52, 55, 60] }, // G4 (C7)
-  // Bar 8: you
-  { beat: 22.75, dur: 2.5, melody: 65, chord: [53, 57, 60, 65] }, // F4 (F maj)
+  // Phrase 1: Classic serene descending Canon theme
+  { beat: 0.0, dur: 2.0, melody: 64, chord: [52, 55, 60] }, // E4 (C maj)
+  { beat: 2.0, dur: 2.0, melody: 62, chord: [50, 55, 59] }, // D4 (G maj)
+  { beat: 4.0, dur: 2.0, melody: 60, chord: [52, 57, 60] }, // C4 (A min)
+  { beat: 6.0, dur: 2.0, melody: 59, chord: [52, 55, 59] }, // B3 (E min)
+  { beat: 8.0, dur: 2.0, melody: 57, chord: [53, 57, 60] }, // A3 (F maj)
+  { beat: 10.0, dur: 2.0, melody: 55, chord: [52, 55, 60] }, // G3 (C maj)
+  { beat: 12.0, dur: 2.0, melody: 57, chord: [53, 57, 60] }, // A3 (F maj)
+  { beat: 14.0, dur: 2.0, melody: 59, chord: [50, 55, 59] }, // B3 (G maj)
+
+  // Phrase 2: Flowing Canon variation & warm tonic resolution
+  { beat: 16.0, dur: 1.0, melody: 60, chord: [52, 55, 60] }, // C4 (C maj)
+  { beat: 17.0, dur: 1.0, melody: 64 }, // E4
+  { beat: 18.0, dur: 1.0, melody: 67, chord: [50, 55, 59] }, // G4 (G maj)
+  { beat: 19.0, dur: 1.0, melody: 62 }, // D4
+  { beat: 20.0, dur: 1.0, melody: 65, chord: [53, 57, 60] }, // F4 (F maj)
+  { beat: 21.0, dur: 1.0, melody: 62, chord: [50, 55, 59] }, // D4 (G maj)
+  { beat: 22.0, dur: 3.0, melody: 60, chord: [48, 55, 60, 64] }, // C4 (C maj)
 ]

@@ -76,14 +76,14 @@ export const DEFAULT_GALLERY_ITEMS: GalleryItem[] = [
   },
   {
     id: 'prism-glass',
-    title: '生日快乐 · 年年如意',
-    subtitle: '祝妈妈生日快乐，愿新的一岁健康顺遂，万事如意。',
+    title: '万事如意 · 年年顺遂',
+    subtitle: '祝妈妈天天开心，愿往后每一天都健康顺遂，万事如意。',
     category: 'starlight',
     categoryLabel: '喜乐常在',
     src: 'gallery/prism-glass.jpg',
     accentColor: '#f9a8d4',
     secondaryColor: '#f5c77a',
     location: 'BLESSING · 06',
-    tags: ['生日快乐', '年年如意', '健康长寿'],
+    tags: ['天天开心', '年年如意', '健康长寿'],
   },
 ]
