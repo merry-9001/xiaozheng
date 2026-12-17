@@ -2,7 +2,11 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
-import type { BirthdayConfig } from '@/data/birthdayConfig'
+import type { BirthdayConfig } from '@/types/vault'
+
+defineOptions({
+  name: 'HeroStage',
+})
 
 gsap.registerPlugin(ScrollTrigger)
 
@@ -77,12 +81,7 @@ function runEntrance() {
     )
 
     // 5. Scroll cue gentle fade-in
-    tl.fromTo(
-      '.scroll-cue',
-      { y: 14, opacity: 0 },
-      { y: 0, opacity: 0.82, duration: 0.8 },
-      1.35,
-    )
+    tl.fromTo('.scroll-cue', { y: 14, opacity: 0 }, { y: 0, opacity: 0.82, duration: 0.8 }, 1.35)
 
     // Continuous subtle floating breath for the title block
     gsap.to('.hero-inner', {
@@ -259,12 +258,7 @@ onBeforeUnmount(() => {
 .hero-divider {
   width: min(46vw, 180px);
   height: 1px;
-  background: linear-gradient(
-    90deg,
-    transparent,
-    rgba(245, 199, 122, 0.72),
-    transparent
-  );
+  background: linear-gradient(90deg, transparent, rgba(245, 199, 122, 0.72), transparent);
   transform-origin: center;
 }
 

@@ -2,7 +2,11 @@
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
-import type { BirthdayConfig } from '@/data/birthdayConfig'
+import type { BirthdayConfig } from '@/types/vault'
+
+defineOptions({
+  name: 'LetterSection',
+})
 
 gsap.registerPlugin(ScrollTrigger)
 
@@ -47,12 +51,7 @@ onMounted(() => {
         0.52,
       )
       // 4. Greeting & wish lines stagger in line by line
-      .fromTo(
-        '.letter-header',
-        { y: 14, opacity: 0 },
-        { y: 0, opacity: 1, duration: 0.65 },
-        0.48,
-      )
+      .fromTo('.letter-header', { y: 14, opacity: 0 }, { y: 0, opacity: 1, duration: 0.65 }, 0.48)
       .fromTo(
         '.letter-line',
         { y: 18, opacity: 0, filter: 'blur(4px)' },
@@ -60,12 +59,7 @@ onMounted(() => {
         0.64,
       )
       // 5. Signoff gentle fade-in
-      .fromTo(
-        '.letter-footer',
-        { y: 12, opacity: 0 },
-        { y: 0, opacity: 1, duration: 0.7 },
-        1.1,
-      )
+      .fromTo('.letter-footer', { y: 12, opacity: 0 }, { y: 0, opacity: 1, duration: 0.7 }, 1.1)
   }, wishesRef.value)
 })
 
@@ -144,11 +138,7 @@ onBeforeUnmount(() => {
   width: 100%;
   padding: clamp(24px, 5vw, 42px) clamp(20px, 5vw, 40px);
   border-radius: 26px;
-  background: linear-gradient(
-    160deg,
-    rgba(22, 24, 42, 0.72) 0%,
-    rgba(13, 15, 28, 0.84) 100%
-  );
+  background: linear-gradient(160deg, rgba(22, 24, 42, 0.72) 0%, rgba(13, 15, 28, 0.84) 100%);
   border: 1px solid rgba(255, 224, 168, 0.2);
   backdrop-filter: blur(22px);
   box-shadow:

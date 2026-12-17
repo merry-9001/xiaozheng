@@ -1,32 +1,34 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import StarryFireworksCanvas from '@/components/StarryFireworksCanvas.vue'
 import AccessGate from '@/components/AccessGate.vue'
-import BirthdayIntroCover from '@/components/BirthdayIntroCover.vue'
-import BirthdayHero from '@/components/BirthdayHero.vue'
+import IntroCover from '@/components/IntroCover.vue'
+import StarlightHero from '@/components/StarlightHero.vue'
 import DeckStage from '@/components/DeckStage.vue'
-import BirthdayWishes from '@/components/BirthdayWishes.vue'
+import StarlightWishes from '@/components/StarlightWishes.vue'
 import CinematicLightbox from '@/components/CinematicLightbox.vue'
 import MusicPlayerPill from '@/components/MusicPlayerPill.vue'
-import { BIRTHDAY_CONFIG } from '@/data/birthdayConfig'
-import { DEFAULT_GALLERY_ITEMS } from '@/data/galleryItems'
-import type { GalleryItem } from '@/types/gallery'
-import { resolveInitialAccess } from '@/utils/accessGate'
+import type { UnlockedVault } from '@/types/vault'
+import { hasPendingInitialUnlock, revokeVaultUrls, tryInitialVaultUnlock } from '@/utils/accessGate'
 
 gsap.registerPlugin(ScrollTrigger)
+
+const LOCKED_DOCUMENT_TITLE = '私密星夜'
 
 const memoriesRef = ref<HTMLElement | null>(null)
 const fireworksRef = ref<InstanceType<typeof StarryFireworksCanvas> | null>(null)
 const musicPlayerRef = ref<InstanceType<typeof MusicPlayerPill> | null>(null)
-const isUnlocked = ref(resolveInitialAccess())
+const vault = ref<UnlockedVault | null>(null)
+const isRestoring = ref(hasPendingInitialUnlock())
 const hasEntered = ref(false)
-const items = ref<GalleryItem[]>([...DEFAULT_GALLERY_ITEMS])
 const activeIndex = ref(0)
 const lightboxOpen = ref(false)
 let ctx: gsap.Context | null = null
 
+const isUnlocked = computed(() => vault.value !== null)
+const items = computed(() => vault.value?.items ?? [])
 const currentItem = computed(() => items.value[activeIndex.value] ?? items.value[0])
 
 const themeVars = computed(() => ({
@@ -34,8 +36,15 @@ const themeVars = computed(() => ({
   '--accent-secondary': currentItem.value?.secondaryColor ?? '#f29ca3',
 }))
 
-function handleUnlocked() {
-  isUnlocked.value = true
+function applyUnlockedVault(unlockedVault: UnlockedVault) {
+  revokeVaultUrls(vault.value)
+  vault.value = unlockedVault
+  activeIndex.value = 0
+  document.title = unlockedVault.config.pageTitle || LOCKED_DOCUMENT_TITLE
+}
+
+function handleUnlocked(unlockedVault: UnlockedVault) {
+  applyUnlockedVault(unlockedVault)
 }
 
 function handleEnter() {
@@ -108,16 +117,32 @@ watch(
 watch(
   isUnlocked,
   async (unlocked) => {
-    if (!unlocked) return
+    if (!unlocked) {
+      document.title = LOCKED_DOCUMENT_TITLE
+      return
+    }
     await nextTick()
     initMemoriesAnimation()
   },
   { immediate: true },
 )
 
+onMounted(async () => {
+  if (!isRestoring.value) return
+  try {
+    const restored = await tryInitialVaultUnlock()
+    if (restored) {
+      applyUnlockedVault(restored)
+    }
+  } finally {
+    isRestoring.value = false
+  }
+})
+
 onBeforeUnmount(() => {
   document.documentElement.style.overflowY = ''
   ctx?.revert()
+  revokeVaultUrls(vault.value)
 })
 </script>
 
@@ -134,27 +159,22 @@ onBeforeUnmount(() => {
 
     <!-- Access Password Gate -->
     <Transition name="gate-fade">
-      <AccessGate v-if="!isUnlocked" @unlocked="handleUnlocked" />
+      <AccessGate v-if="!isUnlocked && !isRestoring" @unlocked="handleUnlocked" />
     </Transition>
 
     <!-- Opening Invitation Cover (unlocks audio cleanly on first tap) -->
-    <BirthdayIntroCover
-      v-if="isUnlocked"
-      :config="BIRTHDAY_CONFIG"
-      :visible="!hasEntered"
-      @enter="handleEnter"
-    />
+    <IntroCover v-if="vault" :config="vault.config" :visible="!hasEntered" @enter="handleEnter" />
 
-    <!-- Main Birthday Flow -->
-    <main v-if="isUnlocked" class="app-main">
+    <!-- Main Flow (only mounted after authenticated decryption succeeds) -->
+    <main v-if="vault" class="app-main">
       <!-- 1. Romantic Starry Hero -->
-      <BirthdayHero :config="BIRTHDAY_CONFIG" :ready="hasEntered" />
+      <StarlightHero :config="vault.config" :ready="hasEntered" />
 
       <!-- 2. 3D Memories Album -->
       <section id="memories" ref="memoriesRef" class="memories-section">
         <div class="memories-header">
           <div class="memories-heading">
-            <h2 class="memories-title">{{ BIRTHDAY_CONFIG.albumTitle }}</h2>
+            <h2 class="memories-title">{{ vault.config.albumTitle }}</h2>
           </div>
         </div>
 
@@ -172,13 +192,13 @@ onBeforeUnmount(() => {
         </div>
       </section>
 
-      <!-- 3. Birthday Letter & Starlight Blessings -->
-      <BirthdayWishes :config="BIRTHDAY_CONFIG" />
+      <!-- 3. Starlight Letter -->
+      <StarlightWishes :config="vault.config" />
     </main>
 
     <!-- Fullscreen Cinematic Lightbox -->
     <CinematicLightbox
-      v-if="isUnlocked"
+      v-if="vault"
       v-model:current-index="activeIndex"
       :visible="lightboxOpen"
       :items="items"
@@ -187,10 +207,11 @@ onBeforeUnmount(() => {
 
     <!-- Floating Starlight Music Player -->
     <MusicPlayerPill
-      v-if="isUnlocked"
+      v-if="vault"
       ref="musicPlayerRef"
-      :default-track-name="BIRTHDAY_CONFIG.music.defaultTrackName"
-      :custom-audio-src="BIRTHDAY_CONFIG.music.customAudioSrc"
+      :default-track-name="vault.config.music.defaultTrackName"
+      :custom-audio-src="vault.customAudioUrl"
+      :melody-score="vault.melodyScore"
     />
   </div>
 </template>

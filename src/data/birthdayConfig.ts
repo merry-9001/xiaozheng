@@ -1,30 +1,15 @@
-export interface BirthdayConfig {
-  recipientName: string
-  recipientEn: string
-  dateLabel: string
-  heroBadge: string
-  heroTitlePrefix: string
-  heroTitleMain: string
-  heroSubtitle: string
-  albumEyebrow: string
-  albumTitle: string
-  albumSubtitle: string
-  letterEyebrow: string
-  letterTitle: string
-  letterGreeting: string
-  letterParagraphs: string[]
-  letterSignoff: string
-  music: {
-    defaultTrackName: string
-    /** 可选：将自定义 MP3 放到 public/music/ 下后填 `${import.meta.env.BASE_URL}music/xxx.mp3` */
-    customAudioSrc?: string
-  }
-}
+import type { BirthdayConfig } from '../types/vault'
+
+export type { BirthdayConfig }
 
 export const BIRTHDAY_CONFIG: BirthdayConfig = {
+  pageTitle: '祝小郑 · 生日快乐 | Happy Birthday',
   recipientName: '小郑',
   recipientEn: 'XIAOZHENG',
   dateLabel: 'STARLIGHT BIRTHDAY EDITION',
+  introTitle: '致亲爱的小郑',
+  introSubtitle: '今夜星火已备好，轻点开启你的专属生日祝福',
+  introButtonText: '开启生日祝福',
   heroBadge: 'HAPPY BIRTHDAY',
   heroTitlePrefix: '祝小郑',
   heroTitleMain: '生日快乐',

@@ -410,12 +410,7 @@ onBeforeUnmount(() => {
   position: absolute;
   inset: 0;
   width: 45%;
-  background: linear-gradient(
-    90deg,
-    transparent,
-    rgba(255, 255, 255, 0.16),
-    transparent
-  );
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.16), transparent);
   opacity: 0;
   pointer-events: none;
   z-index: 2;

@@ -1,16 +1,22 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from 'vue'
-import { BirthdayMusicBox } from '@/utils/birthdayMusicBox'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import type { NoteEvent } from '@/types/vault'
+import { StarlightMusicBox } from '@/utils/starlightMusicBox'
+
+defineOptions({
+  name: 'AudioPill',
+})
 
 const props = defineProps<{
   defaultTrackName?: string
   customAudioSrc?: string
+  melodyScore?: NoteEvent[]
 }>()
 
 const isPlaying = ref(false)
-const trackName = ref(props.defaultTrackName || '星夜八音盒 · 生日快乐')
+const trackName = computed(() => props.defaultTrackName || '星夜乐章')
 
-const musicBox = new BirthdayMusicBox()
+const musicBox = new StarlightMusicBox(props.melodyScore ?? [])
 let audioEl: HTMLAudioElement | null = null
 let userToggledManually = false
 
@@ -18,7 +24,9 @@ function initCustomAudio(src: string) {
   if (audioEl) {
     audioEl.pause()
     audioEl.src = ''
+    audioEl = null
   }
+  if (!src) return
   audioEl = new Audio(src)
   audioEl.loop = true
   audioEl.volume = 0.55
@@ -78,6 +86,21 @@ function handleWeixinReady() {
     void startPlayback()
   }
 }
+
+watch(
+  () => props.melodyScore,
+  (score) => {
+    musicBox.setScore(score ?? [])
+  },
+  { immediate: true },
+)
+
+watch(
+  () => props.customAudioSrc,
+  (src) => {
+    initCustomAudio(src ?? '')
+  },
+)
 
 onMounted(() => {
   if (props.customAudioSrc) {
@@ -267,7 +290,6 @@ defineExpose({
   }
 }
 
-/* Mobile: ultra-clean floating spinning music disc at top-right so it never crowds content */
 @media (max-width: 640px) {
   .music-dock {
     top: calc(14px + var(--safe-top));

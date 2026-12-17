@@ -1,5 +1,9 @@
 <script setup lang="ts">
-import type { BirthdayConfig } from '@/data/birthdayConfig'
+import type { BirthdayConfig } from '@/types/vault'
+
+defineOptions({
+  name: 'IntroCover',
+})
 
 defineProps<{
   config: BirthdayConfig
@@ -22,7 +26,7 @@ function onEnter() {
       class="intro-cover"
       role="dialog"
       aria-modal="true"
-      aria-label="开启生日祝福"
+      :aria-label="config.introButtonText"
     >
       <div class="intro-halo" aria-hidden="true" />
 
@@ -37,12 +41,12 @@ function onEnter() {
           <span class="intro-seal__core">✦</span>
         </div>
 
-        <h2 class="intro-title">致亲爱的{{ config.recipientName }}</h2>
-        <p class="intro-desc">今夜星火已备好，轻点开启你的专属生日祝福</p>
+        <h2 class="intro-title">{{ config.introTitle }}</h2>
+        <p class="intro-desc">{{ config.introSubtitle }}</p>
 
         <button type="button" class="intro-btn" @click.stop="onEnter">
           <span class="intro-btn__shimmer" aria-hidden="true" />
-          <span>开启生日祝福</span>
+          <span>{{ config.introButtonText }}</span>
         </button>
       </div>
     </div>
@@ -92,11 +96,7 @@ function onEnter() {
   width: min(100%, 380px);
   padding: 40px 26px 38px;
   border-radius: 28px;
-  background: linear-gradient(
-    165deg,
-    rgba(24, 28, 52, 0.78) 0%,
-    rgba(12, 15, 30, 0.88) 100%
-  );
+  background: linear-gradient(165deg, rgba(24, 28, 52, 0.78) 0%, rgba(12, 15, 30, 0.88) 100%);
   border: 1px solid rgba(255, 224, 168, 0.24);
   box-shadow:
     0 28px 72px rgba(0, 0, 0, 0.62),
@@ -232,12 +232,7 @@ function onEnter() {
   position: absolute;
   inset: 0;
   width: 45%;
-  background: linear-gradient(
-    90deg,
-    transparent,
-    rgba(255, 255, 255, 0.45),
-    transparent
-  );
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.45), transparent);
   animation: shimmerSweep 3.2s ease-in-out infinite;
   pointer-events: none;
 }

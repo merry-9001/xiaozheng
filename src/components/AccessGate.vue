@@ -1,15 +1,17 @@
 <script setup lang="ts">
 import { nextTick, onMounted, ref } from 'vue'
-import { markSessionUnlocked, verifyPasscode } from '@/utils/accessGate'
+import type { UnlockedVault } from '@/types/vault'
+import { unlockVaultWithPasscode } from '@/utils/accessGate'
 
 const emit = defineEmits<{
-  (e: 'unlocked'): void
+  (e: 'unlocked', vault: UnlockedVault): void
 }>()
 
 const passcode = ref('')
 const showPassword = ref(false)
 const errorMessage = ref('')
 const shaking = ref(false)
+const isVerifying = ref(false)
 const inputRef = ref<HTMLInputElement | null>(null)
 
 function triggerShake(message: string) {
@@ -20,24 +22,39 @@ function triggerShake(message: string) {
   })
 }
 
-function handleSubmit() {
+async function handleSubmit() {
+  if (isVerifying.value) return
+
   if (!passcode.value.trim()) {
     triggerShake('请输入访问口令')
     inputRef.value?.focus()
     return
   }
 
-  if (verifyPasscode(passcode.value)) {
-    errorMessage.value = ''
-    inputRef.value?.blur()
-    markSessionUnlocked()
-    emit('unlocked')
-    return
-  }
+  isVerifying.value = true
+  try {
+    const result = await unlockVaultWithPasscode(passcode.value)
+    if (result.status === 'ok') {
+      errorMessage.value = ''
+      passcode.value = ''
+      inputRef.value?.blur()
+      emit('unlocked', result.vault)
+      return
+    }
 
-  passcode.value = ''
-  triggerShake('口令不对，请重新输入')
-  inputRef.value?.focus()
+    if (result.status === 'network_error') {
+      triggerShake('资源加载失败，请检查网络后重试')
+      return
+    }
+
+    passcode.value = ''
+    triggerShake('口令不对，请重新输入')
+    void nextTick(() => {
+      inputRef.value?.focus()
+    })
+  } finally {
+    isVerifying.value = false
+  }
 }
 
 function handleInput() {
@@ -52,7 +69,13 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="access-gate" role="dialog" aria-modal="true" aria-label="访问验证">
+  <div
+    class="access-gate"
+    role="dialog"
+    aria-modal="true"
+    aria-label="访问验证"
+    @contextmenu.prevent
+  >
     <div class="access-halo" aria-hidden="true" />
 
     <form
@@ -91,6 +114,7 @@ onMounted(() => {
           ref="inputRef"
           v-model="passcode"
           :type="showPassword ? 'text' : 'password'"
+          :disabled="isVerifying"
           class="access-input"
           :class="{ 'access-input--error': Boolean(errorMessage) }"
           placeholder="请输入访问密码"
@@ -101,6 +125,7 @@ onMounted(() => {
         <button
           type="button"
           class="access-toggle"
+          :disabled="isVerifying"
           :aria-label="showPassword ? '隐藏密码' : '显示密码'"
           @click="showPassword = !showPassword"
         >
@@ -113,8 +138,12 @@ onMounted(() => {
             stroke-linecap="round"
             stroke-linejoin="round"
           >
-            <path d="M17.94 17.94A10.94 10.94 0 0 1 12 20C7 20 2.73 16.89 1 12c.74-2.1 2-3.93 3.62-5.31" />
-            <path d="M9.9 4.24A10.94 10.94 0 0 1 12 4c5 0 9.27 3.11 11 8a11.06 11.06 0 0 1-2.16 3.19" />
+            <path
+              d="M17.94 17.94A10.94 10.94 0 0 1 12 20C7 20 2.73 16.89 1 12c.74-2.1 2-3.93 3.62-5.31"
+            />
+            <path
+              d="M9.9 4.24A10.94 10.94 0 0 1 12 4c5 0 9.27 3.11 11 8a11.06 11.06 0 0 1-2.16 3.19"
+            />
             <path d="M14.12 14.12a3 3 0 1 1-4.24-4.24" />
             <line x1="1" y1="1" x2="23" y2="23" />
           </svg>
@@ -137,9 +166,9 @@ onMounted(() => {
         {{ errorMessage }}
       </p>
 
-      <button type="submit" class="access-btn">
+      <button type="submit" class="access-btn" :disabled="isVerifying">
         <span class="access-btn__shimmer" aria-hidden="true" />
-        <span>验证并进入</span>
+        <span>{{ isVerifying ? '正在解锁...' : '验证并进入' }}</span>
       </button>
     </form>
   </div>
@@ -188,11 +217,7 @@ onMounted(() => {
   width: min(100%, 380px);
   padding: 40px 26px 36px;
   border-radius: 28px;
-  background: linear-gradient(
-    165deg,
-    rgba(24, 28, 52, 0.82) 0%,
-    rgba(12, 15, 30, 0.92) 100%
-  );
+  background: linear-gradient(165deg, rgba(24, 28, 52, 0.82) 0%, rgba(12, 15, 30, 0.92) 100%);
   border: 1px solid rgba(255, 224, 168, 0.24);
   box-shadow:
     0 28px 72px rgba(0, 0, 0, 0.64),
@@ -307,7 +332,8 @@ onMounted(() => {
   outline: none;
   transition:
     border-color 0.22s ease,
-    box-shadow 0.22s ease;
+    box-shadow 0.22s ease,
+    opacity 0.2s ease;
 
   &::placeholder {
     color: var(--text-muted);
@@ -317,6 +343,10 @@ onMounted(() => {
   &:focus {
     border-color: rgba(245, 199, 122, 0.72);
     box-shadow: 0 0 0 3px rgba(245, 199, 122, 0.16);
+  }
+
+  &:disabled {
+    opacity: 0.72;
   }
 
   &--error {
@@ -344,7 +374,7 @@ onMounted(() => {
     height: 18px;
   }
 
-  &:hover {
+  &:hover:not(:disabled) {
     color: var(--gold-light);
   }
 }
@@ -373,10 +403,16 @@ onMounted(() => {
     inset 0 1px 0 rgba(255, 255, 255, 0.48);
   transition:
     transform 0.2s ease,
-    box-shadow 0.2s ease;
+    box-shadow 0.2s ease,
+    opacity 0.2s ease;
 
-  &:active {
+  &:active:not(:disabled) {
     transform: scale(0.98);
+  }
+
+  &:disabled {
+    opacity: 0.76;
+    cursor: wait;
   }
 }
 

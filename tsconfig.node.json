@@ -4,7 +4,11 @@
     "vitest.config.*",
     "cypress.config.*",
     "nightwatch.conf.*",
-    "playwright.config.*"
+    "playwright.config.*",
+    "scripts/**/*.ts",
+    "src/types/**/*.ts",
+    "src/data/**/*.ts",
+    "src/utils/vaultCrypto.ts"
   ],
   "compilerOptions": {
     "composite": true,

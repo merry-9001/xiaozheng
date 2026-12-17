@@ -123,8 +123,8 @@ function spawnShootingStar() {
 }
 
 function explode(x: number, y: number, palette?: string[]) {
-  const colors =
-    palette ?? FIREWORK_PALETTES[Math.floor(Math.random() * FIREWORK_PALETTES.length)] ?? ['#f5c77a']
+  const colors = palette ??
+    FIREWORK_PALETTES[Math.floor(Math.random() * FIREWORK_PALETTES.length)] ?? ['#f5c77a']
   const isMobile = width < 640
   const count = isMobile ? 38 : 64
 
@@ -172,8 +172,9 @@ function launchFirework(targetX?: number, targetY?: number) {
   const startX = tx + randomRange(-40, 40)
   const startY = height + 10
   const travelFrames = randomRange(32, 46)
-  const palette =
-    FIREWORK_PALETTES[Math.floor(Math.random() * FIREWORK_PALETTES.length)] ?? ['#f5c77a']
+  const palette = FIREWORK_PALETTES[Math.floor(Math.random() * FIREWORK_PALETTES.length)] ?? [
+    '#f5c77a',
+  ]
 
   rockets.push({
     x: startX,
@@ -359,9 +360,7 @@ onMounted(() => {
   rafId = requestAnimationFrame(render)
 
   // Gentle opening firework welcome
-  welcomeTimeouts.push(
-    window.setTimeout(() => launchCelebration(4), 400),
-  )
+  welcomeTimeouts.push(window.setTimeout(() => launchCelebration(4), 400))
 
   // Continuous starry-night fireworks
   ambientTimer = window.setInterval(() => {

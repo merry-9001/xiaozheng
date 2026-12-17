@@ -1,6 +1,7 @@
-import type { GalleryCategory, GalleryItem } from '@/types/gallery'
+import type { GalleryItem } from '../types/gallery'
+import type { GalleryCategoryOption } from '../types/vault'
 
-export const GALLERY_CATEGORIES: { key: GalleryCategory; label: string }[] = [
+export const GALLERY_CATEGORIES: GalleryCategoryOption[] = [
   { key: 'all', label: '全部回忆' },
   { key: 'starlight', label: '星夜浪漫' },
   { key: 'journey', label: '山海同行' },
@@ -8,8 +9,10 @@ export const GALLERY_CATEGORIES: { key: GalleryCategory; label: string }[] = [
   { key: 'night', label: '霓虹夜色' },
 ]
 
-const BASE_URL = import.meta.env.BASE_URL
-
+/**
+ * src 路径相对于 src/private/ 目录，构建与开发服务会自动将其加密为不可直接读取的二进制资源，
+ * 未输入正确口令前不会暴露任何原始文件名、图片内容或文字信息。
+ */
 export const DEFAULT_GALLERY_ITEMS: GalleryItem[] = [
   {
     id: 'golden-coast',
@@ -17,7 +20,7 @@ export const DEFAULT_GALLERY_ITEMS: GalleryItem[] = [
     subtitle: '把这一刻的琥珀色夕阳送给你，愿你往后的每一个黄昏都温柔而炽热。',
     category: 'glow',
     categoryLabel: '暖金时刻',
-    src: `${BASE_URL}gallery/golden-coast.jpg`,
+    src: 'gallery/golden-coast.jpg',
     accentColor: '#f5c77a',
     secondaryColor: '#f29ca3',
     location: 'MEMORY · 01 · GOLDEN HOUR',
@@ -29,7 +32,7 @@ export const DEFAULT_GALLERY_ITEMS: GalleryItem[] = [
     subtitle: '抬头是整片会呼吸的星空与极光，愿新的一岁能陪你去看更多辽阔山海。',
     category: 'journey',
     categoryLabel: '山海同行',
-    src: `${BASE_URL}gallery/aurora-peaks.jpg`,
+    src: 'gallery/aurora-peaks.jpg',
     accentColor: '#fcd34d',
     secondaryColor: '#a78bfa',
     location: 'MEMORY · 02 · STARLIGHT',
@@ -41,7 +44,7 @@ export const DEFAULT_GALLERY_ITEMS: GalleryItem[] = [
     subtitle: '亿万星尘在夜空悄然绽放，祝你永远保有好奇心，永远向着光亮奔跑。',
     category: 'starlight',
     categoryLabel: '星夜浪漫',
-    src: `${BASE_URL}gallery/nebula-dream.jpg`,
+    src: 'gallery/nebula-dream.jpg',
     accentColor: '#f5c77a',
     secondaryColor: '#f472b6',
     location: 'MEMORY · 03 · DEEP NIGHT',
@@ -53,7 +56,7 @@ export const DEFAULT_GALLERY_ITEMS: GalleryItem[] = [
     subtitle: '穿过热闹璀璨的城市街角，烟火人间里，最想祝你永远平安喜乐。',
     category: 'night',
     categoryLabel: '霓虹夜色',
-    src: `${BASE_URL}gallery/cyber-tokyo.jpg`,
+    src: 'gallery/cyber-tokyo.jpg',
     accentColor: '#fbbf24',
     secondaryColor: '#fb7185',
     location: 'MEMORY · 04 · CITY NIGHT',
@@ -65,7 +68,7 @@ export const DEFAULT_GALLERY_ITEMS: GalleryItem[] = [
     subtitle: '安静的光影洒在温柔的弧线之上，愿你的新岁既有热烈惊喜，也有清欢宁静。',
     category: 'glow',
     categoryLabel: '暖金时刻',
-    src: `${BASE_URL}gallery/future-arch.jpg`,
+    src: 'gallery/future-arch.jpg',
     accentColor: '#f5c77a',
     secondaryColor: '#93c5fd',
     location: 'MEMORY · 05 · SERENE LIGHT',
@@ -77,7 +80,7 @@ export const DEFAULT_GALLERY_ITEMS: GalleryItem[] = [
     subtitle: '像折射出万千色彩的星光水晶，愿你的每一面都自带光芒，独一无二。',
     category: 'starlight',
     categoryLabel: '星夜浪漫',
-    src: `${BASE_URL}gallery/prism-glass.jpg`,
+    src: 'gallery/prism-glass.jpg',
     accentColor: '#f9a8d4',
     secondaryColor: '#f5c77a',
     location: 'MEMORY · 06 · SHINING YEAR',

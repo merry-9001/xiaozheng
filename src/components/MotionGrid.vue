@@ -1,11 +1,21 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { GALLERY_CATEGORIES } from '@/data/galleryItems'
 import type { GalleryCategory, GalleryItem } from '@/types/gallery'
+import type { GalleryCategoryOption } from '@/types/vault'
 
-const props = defineProps<{
-  items: GalleryItem[]
-}>()
+defineOptions({
+  name: 'MotionGrid',
+})
+
+const props = withDefaults(
+  defineProps<{
+    items: GalleryItem[]
+    categories?: GalleryCategoryOption[]
+  }>(),
+  {
+    categories: () => [],
+  },
+)
 
 const emit = defineEmits<{
   (e: 'select', item: GalleryItem): void
@@ -23,7 +33,7 @@ const filteredItems = computed(() => {
   <section class="grid-section">
     <div class="category-bar no-scrollbar">
       <button
-        v-for="cat in GALLERY_CATEGORIES"
+        v-for="cat in categories"
         :key="cat.key"
         type="button"
         class="category-chip"
@@ -57,9 +67,7 @@ const filteredItems = computed(() => {
       </article>
     </TransitionGroup>
 
-    <div v-if="filteredItems.length === 0" class="empty-state">
-      当前分类暂无回忆照片。
-    </div>
+    <div v-if="filteredItems.length === 0" class="empty-state">暂无内容</div>
   </section>
 </template>
 

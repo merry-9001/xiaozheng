@@ -121,10 +121,7 @@ onBeforeUnmount(() => {
         @touchend="onTouchEnd"
       >
         <!-- Dynamic Ambient Blurred Backdrop -->
-        <div
-          class="lightbox-ambient"
-          :style="{ backgroundImage: `url(${currentItem.src})` }"
-        />
+        <div class="lightbox-ambient" :style="{ backgroundImage: `url(${currentItem.src})` }" />
 
         <!-- Top HUD -->
         <header class="lightbox-top" :class="{ 'is-hidden': !showHud }">
