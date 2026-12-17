@@ -41,7 +41,7 @@ function runEntrance() {
       0,
     )
 
-    // 2. "祝小郑" per-character soft entrance
+    // 2. Title prefix per-character soft entrance
     tl.fromTo(
       '.prefix-char',
       { y: 26, opacity: 0, filter: 'blur(8px)' },
