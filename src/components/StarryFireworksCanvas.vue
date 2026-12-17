@@ -71,7 +71,7 @@ let dpr = 1
 let rafId: number | null = null
 let ambientTimer: number | null = null
 let shootingTimer: number | null = null
-let welcomeTimeouts: number[] = []
+const welcomeTimeouts: number[] = []
 
 let stars: Star[] = []
 let embers: Ember[] = []

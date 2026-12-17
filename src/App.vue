@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import StarryFireworksCanvas from '@/components/StarryFireworksCanvas.vue'
+import AccessGate from '@/components/AccessGate.vue'
 import BirthdayIntroCover from '@/components/BirthdayIntroCover.vue'
 import BirthdayHero from '@/components/BirthdayHero.vue'
 import DeckStage from '@/components/DeckStage.vue'
@@ -12,12 +13,14 @@ import MusicPlayerPill from '@/components/MusicPlayerPill.vue'
 import { BIRTHDAY_CONFIG } from '@/data/birthdayConfig'
 import { DEFAULT_GALLERY_ITEMS } from '@/data/galleryItems'
 import type { GalleryItem } from '@/types/gallery'
+import { resolveInitialAccess } from '@/utils/accessGate'
 
 gsap.registerPlugin(ScrollTrigger)
 
 const memoriesRef = ref<HTMLElement | null>(null)
 const fireworksRef = ref<InstanceType<typeof StarryFireworksCanvas> | null>(null)
 const musicPlayerRef = ref<InstanceType<typeof MusicPlayerPill> | null>(null)
+const isUnlocked = ref(resolveInitialAccess())
 const hasEntered = ref(false)
 const items = ref<GalleryItem[]>([...DEFAULT_GALLERY_ITEMS])
 const activeIndex = ref(0)
@@ -31,8 +34,12 @@ const themeVars = computed(() => ({
   '--accent-secondary': currentItem.value?.secondaryColor ?? '#f29ca3',
 }))
 
+function handleUnlocked() {
+  isUnlocked.value = true
+}
+
 function handleEnter() {
-  if (hasEntered.value) return
+  if (!isUnlocked.value || hasEntered.value) return
   // Must trigger synchronously inside user click to unlock audio on iOS Safari / Chrome
   void musicPlayerRef.value?.startPlayback()
   hasEntered.value = true
@@ -44,16 +51,9 @@ function openLightbox(index: number) {
   lightboxOpen.value = true
 }
 
-watch(
-  hasEntered,
-  (entered) => {
-    document.documentElement.style.overflowY = entered ? '' : 'hidden'
-  },
-  { immediate: true },
-)
-
-onMounted(() => {
+function initMemoriesAnimation() {
   if (!memoriesRef.value) return
+  ctx?.revert()
   ctx = gsap.context(() => {
     const tl = gsap.timeline({
       scrollTrigger: {
@@ -95,7 +95,25 @@ onMounted(() => {
       },
     })
   }, memoriesRef.value)
-})
+}
+
+watch(
+  [isUnlocked, hasEntered],
+  ([unlocked, entered]) => {
+    document.documentElement.style.overflowY = unlocked && entered ? '' : 'hidden'
+  },
+  { immediate: true },
+)
+
+watch(
+  isUnlocked,
+  async (unlocked) => {
+    if (!unlocked) return
+    await nextTick()
+    initMemoriesAnimation()
+  },
+  { immediate: true },
+)
 
 onBeforeUnmount(() => {
   document.documentElement.style.overflowY = ''
@@ -114,11 +132,21 @@ onBeforeUnmount(() => {
       <div class="night-orb night-orb--rose" />
     </div>
 
+    <!-- Access Password Gate -->
+    <Transition name="gate-fade">
+      <AccessGate v-if="!isUnlocked" @unlocked="handleUnlocked" />
+    </Transition>
+
     <!-- Opening Invitation Cover (unlocks audio cleanly on first tap) -->
-    <BirthdayIntroCover :config="BIRTHDAY_CONFIG" :visible="!hasEntered" @enter="handleEnter" />
+    <BirthdayIntroCover
+      v-if="isUnlocked"
+      :config="BIRTHDAY_CONFIG"
+      :visible="!hasEntered"
+      @enter="handleEnter"
+    />
 
     <!-- Main Birthday Flow -->
-    <main class="app-main">
+    <main v-if="isUnlocked" class="app-main">
       <!-- 1. Romantic Starry Hero -->
       <BirthdayHero :config="BIRTHDAY_CONFIG" :ready="hasEntered" />
 
@@ -150,6 +178,7 @@ onBeforeUnmount(() => {
 
     <!-- Fullscreen Cinematic Lightbox -->
     <CinematicLightbox
+      v-if="isUnlocked"
       v-model:current-index="activeIndex"
       :visible="lightboxOpen"
       :items="items"
@@ -158,6 +187,7 @@ onBeforeUnmount(() => {
 
     <!-- Floating Starlight Music Player -->
     <MusicPlayerPill
+      v-if="isUnlocked"
       ref="musicPlayerRef"
       :default-track-name="BIRTHDAY_CONFIG.music.defaultTrackName"
       :custom-audio-src="BIRTHDAY_CONFIG.music.customAudioSrc"
@@ -287,5 +317,15 @@ onBeforeUnmount(() => {
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
+}
+
+.gate-fade-enter-active,
+.gate-fade-leave-active {
+  transition: opacity 0.45s ease;
+}
+
+.gate-fade-enter-from,
+.gate-fade-leave-to {
+  opacity: 0;
 }
 </style>
