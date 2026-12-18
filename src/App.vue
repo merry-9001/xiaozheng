@@ -166,6 +166,7 @@ onBeforeUnmount(() => {
           <DeckStage
             v-model:active-index="activeIndex"
             :items="items"
+            :auto-play-enabled="hasEntered && !lightboxOpen"
             @open-lightbox="openLightbox"
           />
         </div>

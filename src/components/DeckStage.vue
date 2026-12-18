@@ -2,10 +2,16 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { GalleryItem } from '@/types/gallery'
 
-const props = defineProps<{
-  items: GalleryItem[]
-  activeIndex: number
-}>()
+const props = withDefaults(
+  defineProps<{
+    items: GalleryItem[]
+    activeIndex: number
+    autoPlayEnabled?: boolean
+  }>(),
+  {
+    autoPlayEnabled: true,
+  },
+)
 
 const emit = defineEmits<{
   (e: 'update:activeIndex', index: number): void
@@ -28,11 +34,13 @@ const tiltY = ref(0)
 const glareX = ref(50)
 const glareY = ref(50)
 
-// Auto-play state
+// Auto-play state (only runs once this section is visible in viewport)
 const autoPlayProgress = ref(0)
-const AUTO_PLAY_INTERVAL = 4800
+const isInViewport = ref(false)
+const AUTO_PLAY_INTERVAL = 10000
 let rafId: number | null = null
 let lastTick = 0
+let visibilityObserver: IntersectionObserver | null = null
 
 const dragProgress = computed(() => {
   const width = stageRef.value?.clientWidth || 360
@@ -177,9 +185,16 @@ function onCardClick(index: number) {
 }
 
 function tick(now: number) {
-  if (!isDragging.value && props.items.length > 1) {
+  const canAutoPlay =
+    props.autoPlayEnabled &&
+    isInViewport.value &&
+    !isDragging.value &&
+    !document.hidden &&
+    props.items.length > 1
+
+  if (canAutoPlay) {
     if (lastTick === 0) lastTick = now
-    const delta = now - lastTick
+    const delta = Math.min(now - lastTick, 200)
     lastTick = now
     autoPlayProgress.value += (delta / AUTO_PLAY_INTERVAL) * 100
     if (autoPlayProgress.value >= 100) {
@@ -199,12 +214,37 @@ watch(
   },
 )
 
+watch(
+  () => props.autoPlayEnabled && isInViewport.value,
+  (active) => {
+    if (active) {
+      autoPlayProgress.value = 0
+      lastTick = performance.now()
+    }
+  },
+)
+
 onMounted(() => {
+  if (typeof IntersectionObserver !== 'undefined' && stageRef.value) {
+    visibilityObserver = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0]
+        isInViewport.value = Boolean(entry?.isIntersecting)
+      },
+      { threshold: 0.45 },
+    )
+    visibilityObserver.observe(stageRef.value)
+  } else {
+    isInViewport.value = true
+  }
+
   lastTick = performance.now()
   rafId = requestAnimationFrame(tick)
 })
 
 onBeforeUnmount(() => {
+  visibilityObserver?.disconnect()
+  visibilityObserver = null
   if (rafId !== null) cancelAnimationFrame(rafId)
 })
 </script>
