@@ -4,6 +4,7 @@ export type ViewMode = 'deck' | 'grid'
 
 export interface GalleryItem {
   id: string
+  date: string
   title: string
   subtitle: string
   category: Exclude<GalleryCategory, 'all'>

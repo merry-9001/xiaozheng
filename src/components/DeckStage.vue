@@ -263,16 +263,13 @@ onBeforeUnmount(() => {
 
           <div class="card-badge">
             <span class="badge-dot" :style="{ backgroundColor: item.accentColor }" />
-            <span>{{ item.categoryLabel }}</span>
+            <span class="badge-date">{{ item.date }}</span>
           </div>
 
           <div class="card-overlay">
             <p class="card-location">{{ item.location }}</p>
             <h2 class="card-title">{{ item.title }}</h2>
             <p class="card-subtitle">{{ item.subtitle }}</p>
-            <div class="card-tags">
-              <span v-for="tag in item.tags" :key="tag" class="card-tag">{{ tag }}</span>
-            </div>
           </div>
         </article>
       </div>
@@ -481,14 +478,19 @@ onBeforeUnmount(() => {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 5px 11px;
+  padding: 5px 12px;
   border-radius: 999px;
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  background: rgba(8, 10, 18, 0.56);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--gold-light);
+  background: rgba(8, 10, 18, 0.64);
   backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 224, 168, 0.28);
+}
+
+.badge-date {
+  font-variant-numeric: tabular-nums;
 }
 
 .badge-dot {
@@ -532,22 +534,6 @@ onBeforeUnmount(() => {
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
-}
-
-.card-tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 4px;
-}
-
-.card-tag {
-  font-size: 10px;
-  padding: 3px 8px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.1);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  color: rgba(248, 250, 252, 0.9);
 }
 
 .stage-nav {

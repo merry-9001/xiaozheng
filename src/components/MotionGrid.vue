@@ -58,7 +58,7 @@ const filteredItems = computed(() => {
           <div class="grid-scrim" />
         </div>
 
-        <span class="grid-badge">{{ item.categoryLabel }}</span>
+        <span class="grid-badge">{{ item.date }} · {{ item.categoryLabel }}</span>
 
         <div class="grid-info">
           <p class="grid-loc">{{ item.location }}</p>

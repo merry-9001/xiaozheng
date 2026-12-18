@@ -212,8 +212,8 @@ onBeforeUnmount(() => {
           <div class="caption-card">
             <div class="caption-header">
               <span class="caption-dot" :style="{ backgroundColor: currentItem.accentColor }" />
+              <span class="caption-date">{{ currentItem.date }}</span>
               <span class="caption-loc">{{ currentItem.location }}</span>
-              <span class="caption-cat">{{ currentItem.categoryLabel }}</span>
             </div>
             <h2 class="caption-title">{{ currentItem.title }}</h2>
             <p class="caption-desc">{{ currentItem.subtitle }}</p>
@@ -419,6 +419,16 @@ onBeforeUnmount(() => {
   width: 7px;
   height: 7px;
   border-radius: 50%;
+}
+
+.caption-date {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--gold-light);
+  background: rgba(245, 199, 122, 0.16);
+  border: 1px solid rgba(245, 199, 122, 0.32);
 }
 
 .caption-loc {

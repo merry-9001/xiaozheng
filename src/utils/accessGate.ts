@@ -181,6 +181,7 @@ function unlockFromBaseDigestSync(baseDigest: Uint8Array): UnlockedVault | null 
     categories: manifest.categories,
     items: manifest.items.map((item) => ({
       id: item.id,
+      date: item.date,
       title: item.title,
       subtitle: item.subtitle,
       category: item.category,
