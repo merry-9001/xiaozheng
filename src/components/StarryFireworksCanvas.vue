@@ -212,7 +212,7 @@ function resize() {
 
   width = nextWidth
   height = nextHeight
-  dpr = Math.min(window.devicePixelRatio || 1, 2)
+  dpr = Math.min(window.devicePixelRatio || 1, width < 640 ? 1.5 : 2)
   canvas.width = Math.floor(width * dpr)
   canvas.height = Math.floor(height * dpr)
   canvas.style.width = `${width}px`
@@ -413,5 +413,7 @@ defineExpose({
   height: 100%;
   z-index: 0;
   pointer-events: none;
+  contain: strict;
+  transform: translateZ(0);
 }
 </style>

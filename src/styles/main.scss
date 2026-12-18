@@ -32,14 +32,19 @@
 
 html {
   color-scheme: dark;
-  scroll-behavior: smooth;
+  width: 100%;
+  max-width: 100%;
   overflow-x: clip;
   overflow-y: auto;
+  overscroll-behavior-x: none;
+  touch-action: pan-y;
+  -webkit-overflow-scrolling: touch;
 }
 
 html,
 body {
   width: 100%;
+  max-width: 100%;
   background-color: var(--bg-base);
   color: var(--text-primary);
   font-family:
@@ -57,12 +62,17 @@ body {
   min-height: 100dvh;
   overflow-x: clip;
   overflow-y: visible;
+  overscroll-behavior-x: none;
+  touch-action: pan-y;
 }
 
 #app {
   width: 100%;
+  max-width: 100%;
   min-height: 100dvh;
   position: relative;
+  overflow-x: clip;
+  touch-action: pan-y;
 }
 
 button {

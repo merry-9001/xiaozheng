@@ -130,9 +130,21 @@ function onPointerMove(e: PointerEvent) {
 
   const dx = e.clientX - startX.value
   const dy = e.clientY - startY.value
+  const absX = Math.abs(dx)
+  const absY = Math.abs(dy)
 
-  if (isHorizontalGesture.value === null && (Math.abs(dx) > 6 || Math.abs(dy) > 6)) {
-    isHorizontalGesture.value = Math.abs(dx) >= Math.abs(dy)
+  if (isHorizontalGesture.value === null) {
+    // Prioritize smooth vertical scrolling on mobile: release drag immediately if gesture leans vertical
+    if (absY > 8 && absY >= absX * 0.9) {
+      isHorizontalGesture.value = false
+      isDragging.value = false
+      return
+    }
+    if (absX > 16 && absX > absY * 1.5) {
+      isHorizontalGesture.value = true
+    } else {
+      return
+    }
   }
 
   if (isHorizontalGesture.value) {

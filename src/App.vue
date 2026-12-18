@@ -205,10 +205,13 @@ onBeforeUnmount(() => {
 .app-shell {
   position: relative;
   width: 100%;
+  max-width: 100%;
   min-height: 100dvh;
   display: flex;
   flex-direction: column;
   overflow-x: clip;
+  overscroll-behavior-x: none;
+  touch-action: pan-y;
   isolation: isolate;
   background: radial-gradient(ellipse at 50% 0%, #141935 0%, #090c1a 48%, #06070f 100%);
 }
@@ -219,30 +222,41 @@ onBeforeUnmount(() => {
   z-index: -1;
   overflow: hidden;
   pointer-events: none;
+  contain: layout paint;
+  transform: translateZ(0);
 }
 
 .night-orb {
   position: absolute;
   border-radius: 50%;
-  filter: blur(110px);
-  opacity: 0.24;
-  transition: background-color 0.9s ease;
+  opacity: 0.28;
+  will-change: transform;
 
   &--gold {
-    width: min(82vw, 540px);
-    height: min(82vw, 540px);
-    top: -16%;
-    left: -14%;
-    background: var(--accent-primary);
+    width: min(110vw, 680px);
+    height: min(110vw, 680px);
+    top: -22%;
+    left: -20%;
+    background: radial-gradient(
+      circle,
+      color-mix(in srgb, var(--accent-primary) 75%, transparent) 0%,
+      color-mix(in srgb, var(--accent-primary) 24%, transparent) 42%,
+      transparent 72%
+    );
     animation: auroraDriftA 16s ease-in-out infinite;
   }
 
   &--rose {
-    width: min(76vw, 480px);
-    height: min(76vw, 480px);
-    bottom: -16%;
-    right: -14%;
-    background: var(--accent-secondary);
+    width: min(104vw, 620px);
+    height: min(104vw, 620px);
+    bottom: -22%;
+    right: -20%;
+    background: radial-gradient(
+      circle,
+      color-mix(in srgb, var(--accent-secondary) 75%, transparent) 0%,
+      color-mix(in srgb, var(--accent-secondary) 24%, transparent) 42%,
+      transparent 72%
+    );
     animation: auroraDriftB 18s ease-in-out infinite;
   }
 }
